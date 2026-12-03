@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { api, ApiError } from "@/lib/api";
-import { JURISDICTIONS, type Jurisdiction, type RetrievalDebugResponse } from "@/lib/types";
-import { useAppStore } from "@/lib/store";
+import { api, ApiError } from "../lib/api";
+import { JURISDICTIONS, type Jurisdiction, type RetrievalDebugResponse } from "../lib/types";
+import { useAppStore } from "../lib/store";
 
 /**
  * Retrieval debugger. Shows every candidate above k with its cosine

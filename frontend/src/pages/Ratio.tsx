@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, ApiError } from "@/lib/api";
-import { JURISDICTIONS, type Jurisdiction, type RatioResponse } from "@/lib/types";
-import { useAppStore } from "@/lib/store";
+import { api, ApiError } from "../lib/api";
+import { JURISDICTIONS, type Jurisdiction, type RatioResponse } from "../lib/types";
+import { useAppStore } from "../lib/store";
 
 /**
  * Ratio calculator. Pure calculation, no model call. A director on the

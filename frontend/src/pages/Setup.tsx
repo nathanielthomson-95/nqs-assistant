@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { JURISDICTIONS, type Jurisdiction } from "@/lib/types";
-import { useAppStore } from "@/lib/store";
+import { JURISDICTIONS, type Jurisdiction } from "../lib/types";
+import { useAppStore } from "../lib/store";
 
 /**
  * One-time setup: pick your jurisdiction. Shown on first visit, and

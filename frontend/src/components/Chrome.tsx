@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect } from "react";
-import { useAppStore, applyTheme } from "@/lib/store";
-import { JURISDICTIONS } from "@/lib/types";
+import { useAppStore, applyTheme } from "../lib/store";
+import { JURISDICTIONS } from "../lib/types";
 
 /**
  * App chrome: top bar with jurisdiction pill, nav and theme toggle. The

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
-import type { EvalRun, EvalRunDetail } from "@/lib/types";
+import { api, ApiError } from "../lib/api";
+import type { EvalRun, EvalRunDetail } from "../lib/types";
 
 /**
  * Eval dashboard.

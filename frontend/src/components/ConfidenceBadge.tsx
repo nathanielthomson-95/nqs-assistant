@@ -1,4 +1,4 @@
-import type { Confidence } from "@/lib/types";
+import type { Confidence } from "../lib/types";
 
 const styles: Record<Confidence, string> = {
   high: "bg-high/10 text-high border-high/30",

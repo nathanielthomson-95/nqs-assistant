@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Citation } from "@/lib/types";
+import type { Citation } from "../lib/types";
 
 /**
  * A citation collapses to a compact pill showing the reference and its

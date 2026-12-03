@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { askStreaming, type StreamEvent } from "@/lib/api";
-import type { Citation, ComplianceAnswer, Jurisdiction } from "@/lib/types";
-import { useAppStore } from "@/lib/store";
-import { ConfidenceBadge } from "@/components/ConfidenceBadge";
-import { CitationCard } from "@/components/CitationCard";
+import { askStreaming, type StreamEvent } from "../lib/api";
+import type { Citation, ComplianceAnswer, Jurisdiction } from "../lib/types";
+import { useAppStore } from "../lib/store";
+import { ConfidenceBadge } from "../components/ConfidenceBadge";
+import { CitationCard } from "../components/CitationCard";
 
 /**
  * The main ask page.

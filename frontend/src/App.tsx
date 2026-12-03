@@ -1,11 +1,11 @@
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
-import { Chrome } from "@/components/Chrome";
-import { AskPage } from "@/pages/Ask";
-import { SetupPage } from "@/pages/Setup";
-import { RatioPage } from "@/pages/Ratio";
-import { RetrievalPage } from "@/pages/Retrieval";
-import { EvalsPage } from "@/pages/Evals";
-import { useAppStore } from "@/lib/store";
+import { Chrome } from "./components/Chrome";
+import { AskPage } from "./pages/Ask";
+import { SetupPage } from "./pages/Setup";
+import { RatioPage } from "./pages/Ratio";
+import { RetrievalPage } from "./pages/Retrieval";
+import { EvalsPage } from "./pages/Evals";
+import { useAppStore } from "./lib/store";
 
 /**
  * The router is deliberately flat: five pages, one chrome. Tab navigation
