@@ -20,8 +20,6 @@ const API_BASE =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ??
   "/api";
 
-console.log("[api.ts] module loaded, API_BASE:", API_BASE);
-
 export class ApiError extends Error {
   status: number;
   detail?: string;
@@ -139,7 +137,7 @@ export async function askStreaming(
   const decoder = new TextDecoder();
   let buffer = "";
 
-  while (true) {
+  for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     // Normalise CRLF to LF so the separator search works regardless of
