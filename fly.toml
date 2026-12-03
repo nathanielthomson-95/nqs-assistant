@@ -1,0 +1,52 @@
+# Fly.io config for the API. Backed by a Fly Postgres cluster with the
+# pgvector extension enabled. The app scales to zero when idle: a cold
+# request pays one extra ~2 s wake-up, and the rest of the time the
+# instance costs nothing. Swap `auto_stop_machines` to false if the
+# deployment needs sub-second response from cold.
+#
+# One-time setup:
+#   fly launch --no-deploy --name nqs-api --region syd
+#   fly postgres create --name nqs-db --region syd
+#   fly postgres attach nqs-db -a nqs-api
+#   fly postgres connect -a nqs-db -d nqs_api -c "CREATE EXTENSION IF NOT EXISTS vector"
+#   fly secrets set GEMINI_API_KEY=xxxx
+#   fly deploy
+
+app = "nqs-api"
+primary_region = "syd"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  ENVIRONMENT = "production"
+  LOG_FORMAT = "json"
+  LOG_LEVEL = "INFO"
+  CORS_ORIGINS = "https://nqs-assistant.vercel.app"
+  RATE_LIMIT_PER_MINUTE = "20"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [http_service.concurrency]
+    type = "requests"
+    hard_limit = 25
+    soft_limit = 15
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "get"
+    path = "/health"
+    protocol = "http"
+    timeout = "5s"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 512

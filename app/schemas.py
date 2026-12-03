@@ -1,12 +1,210 @@
+"""Request and response models.
+
+Phase 3 shape: headline + answer + Citation objects that carry the retrieved
+text so the UI can expand them without a second round trip. Jurisdiction is
+accepted on each request and filtered against at retrieval time; it is also
+stored on Centre and can be resolved by centre_id.
+"""
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field
+from enum import Enum
 from typing import Literal
 
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Jurisdiction(str, Enum):
+    """Australian states and territories where the National Law applies.
+
+    The National Law is applied by each state and territory, and Chapter 7 of
+    the National Regulations carries jurisdiction-specific transitional
+    provisions. Ratios, qualifications and some notification timeframes
+    differ between them, so a centre's jurisdiction decides which chunks are
+    in scope.
+    """
+    NSW = "NSW"
+    VIC = "VIC"
+    QLD = "QLD"
+    WA = "WA"
+    SA = "SA"
+    TAS = "TAS"
+    ACT = "ACT"
+    NT = "NT"
+
+
+Confidence = Literal["high", "medium", "low"]
+
+
+class Citation(BaseModel):
+    """A single source extract the model may draw on.
+
+    reference  : "Regulation 123, page 134" - matches source_ref on the chunk
+    content    : the chunk text itself, so the UI can expand it in place
+    similarity : cosine similarity against the question, 0 to 1
+    jurisdiction: null for base regulations, set for Chapter 7 provisions
+    """
+    reference: str
+    content: str
+    similarity: float = Field(ge=0.0, le=1.0)
+    jurisdiction: Jurisdiction | None = None
+
+
 class ComplianceAnswer(BaseModel):
+    """The response from /ask.
+
+    headline is the one-line lead a director reads first; answer is the
+    short explanation beneath it; citations carry the evidence the UI can
+    expand. confidence combines the model's own assessment with the top
+    retrieval similarity, so a confident answer backed by a 0.6 chunk is
+    not labelled high.
+    """
+    headline: str
     answer: str
-    confidence: Literal["high", "medium", "low"]
-    clauses: list[str] = []
+    confidence: Confidence
+    citations: list[Citation] = []
     caveat: str | None = None
+    jurisdiction: Jurisdiction | None = None
+
+
+class Question(BaseModel):
+    """A question posted to /ask or /ask/stream.
+
+    centre_id and jurisdiction both resolve to a jurisdiction at retrieval
+    time, in that order: an explicit jurisdiction wins, then the centre's,
+    then no filter (base regulations only).
+    """
+    text: str = Field(min_length=5, max_length=500)
+    centre_id: int | None = None
+    jurisdiction: Jurisdiction | None = None
+    rewrite: bool = Field(
+        default=False,
+        description=(
+            "Expand the question into search terms via a short LLM call "
+            "before embedding. Costs one extra call; helps on terse or "
+            "jargon-free wording."
+        ),
+    )
+
+
+# --- Streaming ---
+
+StreamEventType = Literal[
+    "status",      # intermediate state: retrieving, rewriting, generating
+    "citations",   # retrieved citations, emitted as soon as retrieval finishes
+    "headline",    # the headline, emitted as soon as the model produces it
+    "answer",      # full answer text, emitted once complete
+    "complete",    # final ComplianceAnswer object
+    "error",       # a terminal error
+]
+
+
+class StreamEvent(BaseModel):
+    """One event in the /ask/stream SSE channel.
+
+    The frontend reads these as EventSource messages. 'complete' always
+    carries the full ComplianceAnswer; everything else is progressive
+    enrichment to show the UI early.
+    """
+    type: StreamEventType
+    data: dict
+
+
+# --- Ratios ---
+
+class RatioRequest(BaseModel):
+    """A snapshot of a room: how many children of each age band are present.
+
+    All counts default to zero. Totals are checked against the operational
+    rules in the response (minimum two educators from the second child
+    onwards, for example).
+    """
+    under_24_months: int = Field(default=0, ge=0, le=200)
+    over_24_under_36_months: int = Field(default=0, ge=0, le=200)
+    over_36_months_preschool_and_under: int = Field(default=0, ge=0, le=200)
+    jurisdiction: Jurisdiction = Jurisdiction.NSW
+
+
+class RatioBreakdown(BaseModel):
+    """Per-age-band breakdown of how many educators are needed."""
+    label: str
+    children: int
+    ratio: str
+    educators_required: float
+    regulation: str
+
+
+class RatioResponse(BaseModel):
+    educators_required: int
+    minimum_two_educators_rule_applied: bool
+    breakdown: list[RatioBreakdown]
+    jurisdiction: Jurisdiction
+    notes: list[str] = []
+
+
+# --- Debug / observability ---
+
+class RetrievalDebugRequest(BaseModel):
+    text: str = Field(min_length=3, max_length=500)
+    jurisdiction: Jurisdiction | None = None
+    k: int = Field(default=12, ge=1, le=30)
+    min_similarity: float = Field(default=0.0, ge=0.0, le=1.0)
+
+
+class RetrievalDebugCandidate(BaseModel):
+    reference: str
+    content: str
+    similarity: float
+    jurisdiction: Jurisdiction | None
+    kept: bool
+
+
+class RetrievalDebugResponse(BaseModel):
+    question: str
+    rewritten_question: str | None
+    candidates: list[RetrievalDebugCandidate]
+    floor: float
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok", "degraded"]
+    version: str
+    uptime_seconds: float
+    database: Literal["connected", "disconnected"]
+    chunks_ingested: int
+    environment: str
+
+
+class StatsResponse(BaseModel):
+    chunks_ingested: int
+    chunks_with_embeddings: int
+    chunks_by_jurisdiction: dict[str, int]
+    centres: int
+    documents: int
+
+
+# --- Evaluation ---
+
+class EvalCaseResult(BaseModel):
+    question: str
+    passed: bool
+    detail: str
+    expected_refusal: bool
+    retrieved_refs: list[str]
+
+
+class EvalRun(BaseModel):
+    id: int
+    ran_at: datetime
+    total: int
+    passed: int
+    pass_rate: float
+    notes: str | None = None
+
+
+class EvalRunDetail(EvalRun):
+    cases: list[EvalCaseResult]
+
+
+# --- CRUD (unchanged in shape, jurisdiction added to Centre) ---
 
 class DocumentCreate(BaseModel):
     title: str = Field(min_length=1, max_length=300)
@@ -28,7 +226,7 @@ class DocumentRead(BaseModel):
 
 class CentreCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
-    state: str = Field(min_length=2, max_length=3)
+    state: Jurisdiction
 
 
 class CentreRead(BaseModel):
@@ -36,8 +234,4 @@ class CentreRead(BaseModel):
 
     id: int
     name: str
-    state: str
-
-class Question(BaseModel):
-    text: str = Field(min_length=5, max_length=500)
-    centre_id: int | None = None    
+    state: Jurisdiction

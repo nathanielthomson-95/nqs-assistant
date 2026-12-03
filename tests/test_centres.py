@@ -1,3 +1,11 @@
+"""CRUD tests for /centres.
+
+Centre.state is now a Jurisdiction enum, so invalid states are rejected
+at schema validation.
+"""
+from __future__ import annotations
+
+
 def test_create_centre(client):
     response = client.post("/centres", json={"name": "Rhodes ELC", "state": "NSW"})
     assert response.status_code == 201
@@ -42,3 +50,9 @@ def test_rejects_invalid_state(client):
 def test_rejects_empty_name(client):
     response = client.post("/centres", json={"name": "", "state": "NSW"})
     assert response.status_code == 422
+
+
+def test_accepts_all_states_and_territories(client):
+    for state in ("NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"):
+        response = client.post("/centres", json={"name": f"ELC {state}", "state": state})
+        assert response.status_code == 201, f"{state} rejected"

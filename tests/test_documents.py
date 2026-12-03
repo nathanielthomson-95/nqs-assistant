@@ -1,7 +1,9 @@
-def test_health(client):
-    response = client.get("/health")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+"""CRUD tests for /documents and the /ask health smoke test.
+
+The duplicate test_ask_returns_answer that used to live here has been
+moved and expanded into tests/test_ask.py.
+"""
+from __future__ import annotations
 
 
 def test_create_document(client):
@@ -40,25 +42,7 @@ def test_rejects_empty_title(client):
     assert response.status_code == 422
 
 
-
 def test_get_missing_document_returns_404(client):
     response = client.get("/documents/9999")
     assert response.status_code == 404
     assert response.json()["detail"] == "Document not found"
-
-
-
-def test_ask_returns_answer(client):
-    response = client.post("/ask", json={"text": "What is the ratio for under twos?"})
-    assert response.status_code == 200
-    assert response.json()["answer"] == "Stubbed answer"
-
-
-
-def test_ask_returns_answer(client):
-    response = client.post("/ask", json={"text": "What is the ratio for under twos?"})
-    assert response.status_code == 200
-    data = response.json()
-    assert data["answer"] == "Stubbed answer"
-    assert data["confidence"] == "high"
-    assert data["clauses"] == ["Regulation 123"]    

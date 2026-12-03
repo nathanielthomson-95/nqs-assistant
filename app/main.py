@@ -1,35 +1,54 @@
-import logging
+"""FastAPI application wiring.
 
-from fastapi import Depends, FastAPI
-from sqlalchemy.orm import Session
+Order matters here: logging first so every other import's log line goes to
+the right place; middleware wraps the app; routers are registered last.
+Each router owns one area of the API and declares its own prefix.
+"""
+from __future__ import annotations
 
-from app.database import get_db
-from app.routers import centres, documents
-from app.schemas import ComplianceAnswer, Question
-from app.services.llm import structured_answer
-from app.services.retrieval import format_context, retrieve
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(name)s %(levelname)s %(message)s",
-)
+from app.config import settings
+from app.logging_config import configure as configure_logging
+from app.middleware import RateLimitMiddleware, RequestContextMiddleware
+from app.routers import ask, centres, documents, evals, ratios, system
 
-logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("google_genai.models").setLevel(logging.WARNING)
-
-app = FastAPI(title="NQS Assistant")
-
-app.include_router(documents.router)
-app.include_router(centres.router)
+configure_logging()
 
 
-@app.get("/health", tags=["system"])
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+def create_app() -> FastAPI:
+    """App factory. Using a factory makes it easy to spin up a fresh app
+    for tests, and leaves room for test-only wiring without touching
+    production imports."""
+    app = FastAPI(
+        title="NQS Assistant",
+        description=(
+            "A compliance question-answering tool for Australian early "
+            "childhood education and care centres. Ask a plain-language "
+            "question, get an answer with citations back to the exact "
+            "regulation or standard."
+        ),
+        version=settings.version,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.add_middleware(RateLimitMiddleware, requests_per_minute=settings.rate_limit_per_minute)
+    app.add_middleware(RequestContextMiddleware)
+
+    app.include_router(system.router)
+    app.include_router(ask.router)
+    app.include_router(ratios.router)
+    app.include_router(evals.router)
+    app.include_router(centres.router)
+    app.include_router(documents.router)
+    return app
 
 
-@app.post("/ask", response_model=ComplianceAnswer, tags=["ask"])
-def ask_question(question: Question, db: Session = Depends(get_db)) -> ComplianceAnswer:
-    """Answer a compliance question from the ingested source documents."""
-    chunks = retrieve(db, question.text)
-    return structured_answer(question.text, format_context(chunks))
+app = create_app()

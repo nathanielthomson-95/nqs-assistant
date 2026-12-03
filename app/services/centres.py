@@ -6,7 +6,10 @@ from app.schemas import CentreCreate
 
 
 def create(db: Session, payload: CentreCreate) -> Centre:
-    centre = Centre(**payload.model_dump())
+    # Jurisdiction is an enum on the schema; the database stores the string value.
+    data = payload.model_dump()
+    data["state"] = data["state"].value if hasattr(data["state"], "value") else data["state"]
+    centre = Centre(**data)
     db.add(centre)
     db.commit()
     db.refresh(centre)
