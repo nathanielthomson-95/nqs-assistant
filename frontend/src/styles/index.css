@@ -1,0 +1,49 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Keep focus visible but not loud. Keyboard-only focus thanks to :focus-visible. */
+*:focus-visible {
+  outline: 2px solid theme("colors.gum.500");
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* A small, subtle pulse for the "answering" dot. */
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.pulse-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}
+
+/* Prose readability on wide screens. Reading width stays constrained; the
+   surrounding chrome is allowed to use the full width. */
+.prose-reading {
+  max-width: 42rem;
+}
+
+.prose-reading p + p {
+  margin-top: 0.8em;
+}

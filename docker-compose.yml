@@ -1,3 +1,10 @@
+# Local development stack. `docker compose up` brings up Postgres with
+# pgvector plus the API image. The frontend stays on the host via
+# `npm run dev` so hot module reload keeps working.
+#
+# For a one-command demo of the full stack, add `--profile demo` to
+# include the frontend container as well.
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -9,6 +16,39 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nqs -d nqs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://nqs:localdev@db:5432/nqs
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      CORS_ORIGINS: http://localhost:5173,http://localhost:4173
+      ENVIRONMENT: development
+      LOG_FORMAT: text
+    ports:
+      - "8000:8080"
+
+  frontend:
+    profiles: ["demo"]
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    environment:
+      VITE_API_URL: http://localhost:8000
+    command: sh -c "npm install && npm run dev -- --host"
+    ports:
+      - "5173:5173"
 
 volumes:
   pgdata:
+  frontend_node_modules:

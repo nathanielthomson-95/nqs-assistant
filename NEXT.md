@@ -2,134 +2,67 @@
 
 - docker compose up -d
 - Activate .venv, then alembic upgrade head
-- Add GET /documents and POST /documents using Depends(get_db)
-- Read the FastAPI docs page on dependencies
+- First deploy to Fly: fly launch --no-deploy --name nqs-api --region syd
+- See docs/deployment.md for the one-time setup commands
+- Record a demo GIF, drop it in docs/screenshots/, link from README (see RECORDING.md)
 
-# Next session
+## What just landed (Phase 3 + 4 + portfolio polish)
 
-- docker compose up -d, activate .venv, alembic upgrade head
-- install pytest and httpx
-- Write tests for the document routes
-- Read the FastAPI testing docs
+API
+- Headline field, Citation objects carrying retrieved text and similarity
+- Jurisdiction tag on every chunk, filter at retrieval time
+- POST /ratio, pure calculation with Chapter 7 jurisdiction overrides built in
+- POST /ask/stream, Server-Sent Events, progressive UI reveal
+- POST /retrieval/debug, every candidate + similarity + kept-flag
+- GET /health, GET /stats, GET /evals, GET /evals/latest
+- Query rewriting (opt-in): expand terse wording into regulation vocabulary
+- Confidence calibration: top similarity caps the model's self-reported confidence
+- Structured JSON logging, request IDs, per-IP rate limit on model endpoints
+- CORS
+- Fixed the duplicate embed() function, fixed the "Respend" typo in prompts/answer_json.md
 
-# Next session
+Frontend
+- Vite + React + TS + Tailwind + Zustand, mobile first
+- /setup (jurisdiction picker), /ask (streaming), /ratio (debounced calc),
+  /retrieval (debugger), /evals (history + per-case detail)
+- Dark mode, auto/light/dark cycle, respects prefers-color-scheme
+- SSE client built on fetch + ReadableStream (EventSource has no POST support)
+- Accessibility: focus-visible, aria-live for streaming region, labelled controls
 
-- docker compose up -d
-- Activate .venv, then alembic upgrade head
-- set up GitHub Actions to run pytest on every push
-- Add a build badge to the README
+Deployment
+- Multi-stage backend Dockerfile, non-root runtime, healthcheck
+- docker-compose with the api image, optional frontend profile
+- fly.toml targeting Sydney, scale-to-zero
+- vercel.json for the frontend
+- Enhanced CI: backend tests + frontend typecheck/lint/test/build + docker build
+- deploy workflow (opt-in via DEPLOY_ENABLED + FLY_API_TOKEN)
 
-# Next session
-
-- docker compose -d, activate .venv, alembic upgrade head
-- Restructure: move business logic out of routers into app/services/
-- Ass a POST /centres route and test to match
-
-# Next session
-
-- docker compose up -d
-- Activate .venv, then alembic upgrade head
-- Phase 2 begins: first direct model call, replacing the hardcoded /ask
-- Log token counts and cost from the very first call
-
-## Before starting
-
-- Anthropic API key from console.anthropic.com, ~$10 credit
-- Key goes in .env, confirm .env is in .gitignore first
-
-# Next session
-
-- docker compose up -d
-- Activate .venv, then alembic upgrade head
-- Move SYSTEM_PROMPT out of llm.py into a versioned prompts/ file
-- Structured output: ask for JSON, validate with Pydantic
-
-# Next session
-
-- docker compose up -d, activate .venv, alembic upgrade head
-- Download the NQS and National Regulations source documents
-- Write the chunking function, store chunks with source references
-
-# Next session
-
-- docker compose up -d, activate .venv, alembic upgrade head
-- Enable the pgvector extension, add the embedding column
-- Generate embeddings with gemini-embedding-001, store them
-
-# Next session
-
-- docker compose up -d
-- Activate .venv, then alembic upgrade head
-- Enable the pgvector extension, add the embedding column
-- Generate embeddings with gemini-embedding-001, store them
-
-# Next session
-
-- docker compose up -d
-- Activate .venv, then alembic upgrade head
-- Retrieval query using the <=> cosine operator
-- Join retrieval to structured_answer, pass real context
-- First real citations
-
-# Next session
-
-- docker compose up -d
-- Activate .venv, then alembic upgrade head
-- Write 30 eval questions with known answers into evals/questions.jsonl
-- Build the eval runner, get a first pass rate
-- Tune the 0.55 similarity floor against the results
-
-# Next session
-
-- Daily Gemini quota resets 6pm Sydney. Do not start ingest before then.
-- docker compose up -d, activate .venv, alembic upgrade head
-- TRUNCATE chunks, re-ingest (342 chunks, ~15 min with throttling)
-- python -m evals.run, record the number against 86%
-
-# Phase 3 plan
-
-14. API shape: headline field, citations carry their text, ratio endpoint
-15-17. Frontend: Vite + React + TS + Tailwind, mobile first
-18. Streaming via SSE
-19-20. Jurisdiction: tag chunks, filter retrieval, setup screen
-
-Rationale: API shape first so the frontend is only built once. Jurisdiction
-last because it needs a re-ingest, new eval cases and a UI flow.
-
-# Next session (14)
-
-- docker compose up -d, activate .venv, alembic upgrade head
-- Add headline: str to ComplianceAnswer, update prompts/answer_json.md
-- Change clauses to list[Citation] with reference, content, similarity
-- Add POST /ratio, pure calculation, no model call
-- Tests for all three
-- Re-run evals: check_citations will need updating for the new shape
-
-## Product decisions to make in Phase 3
-
-Design for a centre director on their phone, standing in a room, not at a
-desk. In rough priority:
-
-1. Jurisdiction picked once at setup, then filtered silently
-2. Lead with the answer, not the paragraph (add a headline field)
-3. Citations that expand to show the retrieved regulation text
-4. A ratio calculator alongside the Q&A, no model call needed
-5. Streaming, so three seconds does not feel broken
+Docs
+- README rewrite: badges, quick links, architecture ASCII, results table, API table
+- docs/architecture.md: layers, request flow, ingest, data model, deploy shape
+- docs/evaluation.md: suite, variance, saturation, lessons kept
+- docs/deployment.md: Fly + Vercel step by step
+- docs/adr/: four decisions pulled out of decisions.md
+- docs/screenshots/RECORDING.md: the GIF shot list
+- CONTRIBUTING.md
 
 ## Known, deferred
 
-- Eval set saturated at 28-29/29. Needs harder questions before it can
-  measure anything: multi-regulation answers, jurisdictional overrides,
+- Eval set saturated at 28-29/29. Harder cases needed: multi-regulation
+  answers, jurisdictional overrides (now scorable thanks to the filter),
   false-premise questions.
-- Regulation 1 is titled "Title", too short for the heading pattern, so it
-  falls into a page-level chunk. Deliberate trade-off.
-- Bump actions/checkout to v5, setup-python to v6.
+- Regulation 1 is titled "Title", too short for the heading pattern, so
+  it falls into a page-level chunk. Deliberate trade-off.
+- Chunks ingested before Phase 3 do not have a jurisdiction tag. Re-ingest
+  to tag Chapter 7 chunks properly.
+- The in-memory rate limit does not scale past one Fly machine. Redis if
+  that ever matters.
 
 ## Rules worth keeping
 
 - pip freeze > requirements.txt immediately after any pip install
 - pytest locally before every push
-- Low priority: bump actions/checkout to v5, setup-python to v6
+- Make a new ADR when a decision is one future-me will want the reasoning for
 
 ## Git workflow reminder
 
