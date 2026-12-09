@@ -491,11 +491,13 @@ function AssistPanel({
         </div>
       </div>
 
-      {!anySuggestions && (
+      {result.error ? (
+        <div className="text-sm text-low">{result.error}</div>
+      ) : !anySuggestions ? (
         <div className="text-sm text-muted-foreground">
           No confident suggestions. Try adding more detail about what you noticed and why it mattered.
         </div>
-      )}
+      ) : null}
 
       {result.suggested_kind && (
         <SuggestionRow

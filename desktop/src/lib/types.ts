@@ -240,4 +240,7 @@ export interface ReflectionAssistResult {
   eylf_outcomes: ReflectionAssistSuggestion[];
   mtop_outcomes: ReflectionAssistSuggestion[];
   veyldf_outcomes: ReflectionAssistSuggestion[];
+  /** Server-side error that prevented the assist from completing.
+   * When set, the UI should show this instead of the "no suggestions" state. */
+  error?: string | null;
 }
