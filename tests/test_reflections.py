@@ -262,3 +262,95 @@ def test_assist_returns_empty_on_bad_json(client):
         )
     assert response.status_code == 200
     assert response.json()["suggested_kind"] is None
+
+
+# --- Children field + per-child filter ---
+
+def test_children_round_trip(client):
+    payload = _base_payload(children=["Stacey", "Noah"])
+    created = client.post("/reflections", json=payload).json()
+    assert created["children"] == ["Stacey", "Noah"]
+    fetched = client.get(f"/reflections/{created['id']}").json()
+    assert fetched["children"] == ["Stacey", "Noah"]
+
+
+def test_list_filters_by_child_exact_name(client):
+    client.post("/reflections", json=_base_payload(children=["Stacey"], title="A"))
+    client.post("/reflections", json=_base_payload(children=["Noah"], title="B"))
+    client.post("/reflections", json=_base_payload(children=["Stacey", "Noah"], title="C"))
+
+    stacey = client.get("/reflections?child=Stacey").json()
+    titles = sorted(r["title"] for r in stacey)
+    assert titles == ["A", "C"]
+
+    noah = client.get("/reflections?child=Noah").json()
+    titles = sorted(r["title"] for r in noah)
+    assert titles == ["B", "C"]
+
+
+def test_list_child_filter_does_not_match_substring(client):
+    client.post("/reflections", json=_base_payload(children=["Alice"], title="A"))
+    client.post("/reflections", json=_base_payload(children=["Al"], title="B"))
+
+    al = client.get("/reflections?child=Al").json()
+    titles = sorted(r["title"] for r in al)
+    # "Al" must not pick up "Alice".
+    assert titles == ["B"]
+
+
+def test_patch_clears_children_with_empty_list(client):
+    created = client.post("/reflections", json=_base_payload(children=["Stacey"])).json()
+    response = client.patch(f"/reflections/{created['id']}", json={"children": []})
+    assert response.status_code == 200
+    assert response.json()["children"] == []
+
+
+# --- PDF export ---
+
+def test_export_single_reflection_returns_pdf(client):
+    created = client.post("/reflections", json=_base_payload(children=["Stacey"])).json()
+    response = client.get(f"/reflections/{created['id']}/export")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert "attachment" not in response.headers.get("content-disposition", "").lower()
+    assert "inline" in response.headers["content-disposition"].lower()
+    assert response.content.startswith(b"%PDF-")
+
+
+def test_export_single_reflection_404_when_missing(client):
+    assert client.get("/reflections/99999/export").status_code == 404
+
+
+def _pdf_text(pdf_bytes: bytes) -> str:
+    """Extract all text from a PDF for content assertions. reportlab
+    compresses streams, so a simple `b"foo" in pdf_bytes` won't work."""
+    from io import BytesIO
+    from pypdf import PdfReader
+
+    reader = PdfReader(BytesIO(pdf_bytes))
+    return "\n".join(page.extract_text() or "" for page in reader.pages)
+
+
+def test_export_portfolio_returns_pdf_with_all_entries(client):
+    client.post("/reflections", json=_base_payload(title="One", children=["Stacey"], reflected_on="2026-10-01"))
+    client.post("/reflections", json=_base_payload(title="Two", children=["Stacey", "Noah"], reflected_on="2026-11-01"))
+    client.post("/reflections", json=_base_payload(title="Three", children=["Noah"], reflected_on="2026-12-01"))
+
+    response = client.get("/reflections/export/portfolio?child=Stacey")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF-")
+
+    text = _pdf_text(response.content)
+    assert "One" in text
+    assert "Two" in text
+    # Noah's lone entry must not sneak into Stacey's portfolio.
+    assert "Three" not in text
+    # Cover page carries the child's name.
+    assert "Stacey" in text
+
+
+def test_export_portfolio_404_when_no_reflections(client):
+    response = client.get("/reflections/export/portfolio?child=Ghost")
+    assert response.status_code == 404
+    assert "Ghost" in response.json()["detail"]

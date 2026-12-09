@@ -1,17 +1,17 @@
 """/reflections router.
 
-CRUD plus two helper endpoints:
-- GET  /frameworks            : the static framework tag options
-- POST /reflections/assist    : link-assist suggestions for a draft
-
-Assist is intentionally stateless: the client sends a draft body and
-title, the server returns suggestions. Nothing is persisted; the user
-accepts or rejects each tag themselves.
+CRUD plus helper endpoints:
+- GET  /frameworks                                   : framework tag options
+- POST /reflections/assist                           : link-assist suggestions
+- GET  /reflections/{id}/export                      : single-entry PDF
+- GET  /reflections/portfolio/{child_name}/export    : per-child portfolio PDF
 """
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -23,7 +23,7 @@ from app.schemas import (
     Jurisdiction,
 )
 from app.services import reflections as service
-from app.services import reflection_assist
+from app.services import reflection_assist, reflection_pdf
 from app.services.frameworks import all_frameworks
 
 
@@ -74,6 +74,7 @@ def list_reflections(
     centre_id: int | None = None,
     author: str | None = None,
     q: str | None = Query(None, min_length=1, max_length=120),
+    child: str | None = Query(None, min_length=1, max_length=120),
     db: Session = Depends(get_db),
 ):
     rows = service.list_all(
@@ -85,6 +86,7 @@ def list_reflections(
         centre_id=centre_id,
         author=author,
         query=q,
+        child=child,
     )
     return [service.to_read(r) for r in rows]
 
@@ -116,3 +118,58 @@ def delete_reflection(reflection_id: int, db: Session = Depends(get_db)):
     if row is None:
         raise HTTPException(status_code=404, detail="Reflection not found")
     service.delete(db, row)
+
+
+# --- PDF export ---
+
+def _pdf_response(pdf_bytes: bytes, filename: str) -> Response:
+    """Build a PDF Response with a Content-Disposition that both
+    renders inline in a preview and downloads to the right filename."""
+    # RFC 5987 encoding for non-ASCII filenames (e.g. apostrophes, accents).
+    disposition = (
+        f'inline; filename="{_ascii_safe(filename)}"; '
+        f"filename*=UTF-8''{quote(filename)}"
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": disposition},
+    )
+
+
+def _ascii_safe(name: str) -> str:
+    """Browser-compatible fallback filename stripped of non-ASCII."""
+    return "".join(c if 32 <= ord(c) < 127 and c not in '"\\' else "_" for c in name)
+
+
+@router.get("/reflections/{reflection_id}/export")
+def export_reflection(reflection_id: int, db: Session = Depends(get_db)):
+    row = service.get(db, reflection_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Reflection not found")
+    reflection = service.to_read(row)
+    pdf = reflection_pdf.render_reflection(reflection)
+    base = reflection.title or f"Reflection {reflection.id}"
+    filename = f"{base} - {reflection.reflected_on.isoformat()}.pdf"
+    return _pdf_response(pdf, filename)
+
+
+@router.get("/reflections/export/portfolio")
+def export_portfolio(
+    child: str = Query(..., min_length=1, max_length=120),
+    db: Session = Depends(get_db),
+):
+    """Every reflection tagged with the given child's name as a single
+    date-sorted portfolio PDF. Returns 404 when there's nothing to
+    export: a cover-page-only PDF would mislead the educator into
+    thinking they'd tagged reflections they hadn't."""
+    rows = service.list_for_child(db, child)
+    if not rows:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No reflections tagged with child '{child}'.",
+        )
+    reflections = [service.to_read(r) for r in rows]
+    pdf = reflection_pdf.render_portfolio(child, reflections)
+    filename = f"{child} - Learning portfolio.pdf"
+    return _pdf_response(pdf, filename)

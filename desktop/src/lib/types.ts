@@ -177,6 +177,7 @@ export interface Reflection {
   veyldf_outcomes: string[];
   tags: string[];
   attachments: ReflectionAttachment[];
+  children: string[];
   jurisdiction: Jurisdiction | null;
   centre_id: number | null;
   author: string;
@@ -198,6 +199,7 @@ export interface ReflectionCreate {
   veyldf_outcomes?: string[];
   tags?: string[];
   attachments?: ReflectionAttachment[];
+  children?: string[];
   jurisdiction?: Jurisdiction | null;
   centre_id?: number | null;
   author: string;

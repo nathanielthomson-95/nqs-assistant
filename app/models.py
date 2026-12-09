@@ -86,6 +86,9 @@ class Reflection(Base):
     veyldf_outcomes_json   : JSON list of ints 1..5 (Victoria)
     tags_json              : JSON list of strings (free-form)
     attachments_json       : JSON list of {kind, url, caption}
+    children_json          : JSON list of child names as free text; promoted
+                             to a proper Children table in a later milestone
+                             once consent tracking lands
     is_private             : only the author sees it (default true;
                              managers see it once shared)
     """
@@ -102,6 +105,7 @@ class Reflection(Base):
     veyldf_outcomes_json: Mapped[str] = mapped_column(default="[]")
     tags_json: Mapped[str] = mapped_column(default="[]")
     attachments_json: Mapped[str] = mapped_column(default="[]")
+    children_json: Mapped[str] = mapped_column(default="[]")
     jurisdiction: Mapped[str | None] = mapped_column(index=True, default=None)
     centre_id: Mapped[int | None] = mapped_column(
         ForeignKey("centres.id"), index=True, default=None
