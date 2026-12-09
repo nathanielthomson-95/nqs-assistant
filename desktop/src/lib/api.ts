@@ -7,8 +7,12 @@
  */
 
 import type {
+  ChunksBulkRequest,
+  ChunksBulkResponse,
   Citation,
   ComplianceAnswer,
+  ContentManifest,
+  ContentVersion,
   HealthResponse,
   Jurisdiction,
   Question,
@@ -64,6 +68,13 @@ export const api = {
     request<ComplianceAnswer>("/ask", { method: "POST", body: JSON.stringify(payload) }),
   ratio: (payload: RatioRequest) =>
     request<RatioResponse>("/ratio", { method: "POST", body: JSON.stringify(payload) }),
+  contentVersion: () => request<ContentVersion>("/content/version"),
+  contentManifest: () => request<ContentManifest>("/content/manifest"),
+  contentChunks: (payload: ChunksBulkRequest) =>
+    request<ChunksBulkResponse>("/content/chunks", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 // --- Streaming ---

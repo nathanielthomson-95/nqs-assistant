@@ -89,3 +89,68 @@ export interface HealthResponse {
   chunks_ingested: number;
   environment: string;
 }
+
+// --- Content sync (local offline mirror) ---
+
+export interface ContentVersion {
+  /** ISO-8601 string; max(documents.created_at) on the server. */
+  latest_at: string;
+  chunk_count: number;
+}
+
+export interface ChunkRef {
+  id: number;
+  content_hash: string;
+  source_ref: string;
+  jurisdiction: Jurisdiction | null;
+  document_id: number;
+}
+
+export interface ContentManifest {
+  chunks: ChunkRef[];
+  latest_at: string;
+}
+
+export interface ChunkData {
+  id: number;
+  content: string;
+  content_hash: string;
+  source_ref: string;
+  jurisdiction: Jurisdiction | null;
+  document_id: number;
+  document_title: string;
+}
+
+export interface ChunksBulkRequest {
+  ids: number[];
+}
+
+export interface ChunksBulkResponse {
+  chunks: ChunkData[];
+}
+
+/** Outcome of one sync pass, for the Settings page to display. */
+export interface SyncResult {
+  changed: boolean;
+  added: number;
+  updated: number;
+  removed: number;
+  totalLocal: number;
+  latestAt: string;
+}
+
+export type SyncPhase =
+  | "idle"
+  | "checking"
+  | "manifest"
+  | "downloading"
+  | "writing"
+  | "done"
+  | "error";
+
+export interface SyncProgress {
+  phase: SyncPhase;
+  /** For 'downloading', the fraction of changed chunks pulled so far. */
+  fraction?: number;
+  message?: string;
+}

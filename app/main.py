@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.logging_config import configure as configure_logging
 from app.middleware import RateLimitMiddleware, RequestContextMiddleware
-from app.routers import ask, centres, documents, evals, ratios, system
+from app.routers import ask, centres, content, documents, evals, ratios, system
 
 configure_logging()
 
@@ -48,6 +48,7 @@ def create_app() -> FastAPI:
     app.include_router(evals.router)
     app.include_router(centres.router)
     app.include_router(documents.router)
+    app.include_router(content.router)
     return app
 
 
