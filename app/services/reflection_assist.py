@@ -84,50 +84,29 @@ def _build_prompt(body: str, title: str | None) -> str:
         "MTOP v2.0 Outcomes (only if the setting is school age care, 6-12):\n" + _options(MTOP_OUTCOMES) + "\n\n"
         "VEYLDF Outcomes (only if the setting is Victoria):\n" + _options(VEYLDF_OUTCOMES) + "\n\n"
         "Reflection kinds:\n" + _options(REFLECTION_KINDS) + "\n\n"
-        "Return suggestions as structured JSON matching the schema. "
-        "The `id` field must be one of the ids listed above for that framework."
+        "Return a JSON object with this exact shape (every key present; arrays empty if nothing fits):\n"
+        "{\n"
+        '  "suggested_kind": "individual" | "team" | "critical" | null,\n'
+        '  "nqs_quality_areas": [{"id": "<id>", "label": "<label>", "reason": "<one sentence>"}, ...],\n'
+        '  "nqs_elements":      [{"id": "<id>", "label": "<label>", "reason": "<one sentence>"}, ...],\n'
+        '  "eylf_outcomes":     [{"id": "<id>", "label": "<label>", "reason": "<one sentence>"}, ...],\n'
+        '  "mtop_outcomes":     [{"id": "<id>", "label": "<label>", "reason": "<one sentence>"}, ...],\n'
+        '  "veyldf_outcomes":   [{"id": "<id>", "label": "<label>", "reason": "<one sentence>"}, ...]\n'
+        "}\n"
+        "The `id` field must be one of the ids listed above for that framework. "
+        "Return the JSON object only; no prose before or after it."
     )
 
 
-# JSON schema for Gemini structured output. Describes the AssistResult
-# shape explicitly rather than relying on pydantic conversion, because
-# Gemini's SDK schema grammar is a strict subset of JSON schema.
-_SUGGESTION_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "id": {"type": "string"},
-        "label": {"type": "string"},
-        "reason": {"type": "string"},
-    },
-    "required": ["id", "label", "reason"],
-}
-
-_RESPONSE_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "suggested_kind": {
-            "type": "string",
-            "enum": ["individual", "team", "critical"],
-            "nullable": True,
-        },
-        "nqs_quality_areas": {"type": "array", "items": _SUGGESTION_SCHEMA},
-        "nqs_elements": {"type": "array", "items": _SUGGESTION_SCHEMA},
-        "eylf_outcomes": {"type": "array", "items": _SUGGESTION_SCHEMA},
-        "mtop_outcomes": {"type": "array", "items": _SUGGESTION_SCHEMA},
-        "veyldf_outcomes": {"type": "array", "items": _SUGGESTION_SCHEMA},
-    },
-    "required": [
-        "nqs_quality_areas",
-        "nqs_elements",
-        "eylf_outcomes",
-        "mtop_outcomes",
-        "veyldf_outcomes",
-    ],
-}
-
-
 def _call_structured(prompt: str) -> str:
-    """Direct Gemini call with structured output. Returns raw JSON text."""
+    """Direct Gemini call asking for JSON output.
+
+    Uses response_mime_type="application/json" without a response_schema:
+    the SDK's schema grammar is picky about enums and nullable fields,
+    and passing a plain dict silently errors. The mime type alone is
+    enough to coax clean JSON out of the model when the prompt describes
+    the shape, and _parse handles the rare stray markdown fence.
+    """
     response = get_client().models.generate_content(
         model=MODEL_NAME,
         contents=prompt,
@@ -135,7 +114,6 @@ def _call_structured(prompt: str) -> str:
             system_instruction=SYSTEM,
             max_output_tokens=1400,
             response_mime_type="application/json",
-            response_schema=_RESPONSE_SCHEMA,
         ),
     )
     return response.text or "{}"
