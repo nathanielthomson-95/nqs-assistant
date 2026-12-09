@@ -48,6 +48,7 @@ export function ReflectionForm({
   );
   const [mood, setMood] = useState(initial.mood ?? "");
   const [tagsText, setTagsText] = useState((initial.tags ?? []).join(", "));
+  const [children, setChildren] = useState<string[]>(initial.children ?? []);
   const [nqsQAs, setNqsQAs] = useState<Set<string>>(new Set(initial.nqs_quality_areas ?? []));
   const [nqsElements, setNqsElements] = useState<Set<string>>(new Set(initial.nqs_elements ?? []));
   const [eylf, setEylf] = useState<Set<string>>(new Set(initial.eylf_outcomes ?? []));
@@ -98,6 +99,7 @@ export function ReflectionForm({
         .split(",")
         .map((t) => t.trim())
         .filter(Boolean),
+      children,
       nqs_quality_areas: Array.from(nqsQAs),
       nqs_elements: Array.from(nqsElements),
       eylf_outcomes: Array.from(eylf),
@@ -305,6 +307,8 @@ export function ReflectionForm({
       ) : (
         <div className="text-xs text-muted-foreground">Loading frameworks...</div>
       )}
+
+      <ChildrenInput value={children} onChange={setChildren} />
 
       <div>
         <Label>Free-form tags (comma-separated)</Label>
@@ -554,6 +558,76 @@ function SuggestionRow({
         <Plus className="h-3 w-3" />
         Add
       </Button>
+    </div>
+  );
+}
+
+function ChildrenInput({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
+  const [draft, setDraft] = useState("");
+
+  const addChild = () => {
+    const name = draft.trim();
+    if (!name) return;
+    if (value.some((v) => v.toLowerCase() === name.toLowerCase())) {
+      setDraft("");
+      return;
+    }
+    onChange([...value, name]);
+    setDraft("");
+  };
+
+  const removeChild = (name: string) => {
+    onChange(value.filter((v) => v !== name));
+  };
+
+  const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" || e.key === ",") {
+      e.preventDefault();
+      addChild();
+    } else if (e.key === "Backspace" && !draft && value.length > 0) {
+      onChange(value.slice(0, -1));
+    }
+  };
+
+  return (
+    <div>
+      <Label>Children this is about (optional)</Label>
+      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1.5 min-h-10">
+        {value.map((name) => (
+          <span
+            key={name}
+            className="inline-flex items-center gap-1 rounded-full bg-accent text-accent-foreground px-2 py-0.5 text-xs"
+          >
+            {name}
+            <button
+              type="button"
+              onClick={() => removeChild(name)}
+              className="opacity-60 hover:opacity-100"
+              aria-label={`Remove ${name}`}
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </span>
+        ))}
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={handleKey}
+          onBlur={addChild}
+          placeholder={value.length === 0 ? "Type a name and press Enter" : ""}
+          className="flex-1 min-w-32 bg-transparent text-sm outline-none py-1"
+        />
+      </div>
+      <p className="text-xs text-muted-foreground mt-1">
+        Used for filtering and per-child portfolio exports. Follow your service's
+        privacy and consent policy. No photo capture happens here.
+      </p>
     </div>
   );
 }

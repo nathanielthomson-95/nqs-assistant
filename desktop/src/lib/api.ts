@@ -92,6 +92,7 @@ export const api = {
     jurisdiction?: Jurisdiction;
     author?: string;
     q?: string;
+    child?: string;
   } = {}) => {
     const search = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) {
@@ -119,6 +120,14 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  /** URL for the single-reflection PDF export. Use as an <a href> so the
+   * webview triggers a download / opens in the system PDF viewer. */
+  reflectionExportUrl: (id: number) => `${apiBase()}/reflections/${id}/export`,
+
+  /** URL for a per-child portfolio PDF. */
+  portfolioExportUrl: (child: string) =>
+    `${apiBase()}/reflections/export/portfolio?child=${encodeURIComponent(child)}`,
 };
 
 // --- Streaming ---

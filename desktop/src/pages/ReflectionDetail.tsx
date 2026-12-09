@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
-import { ArrowLeft, Pencil, Trash2, Save, X } from "lucide-react";
+import { ArrowLeft, Download, Pencil, Trash2, Save, X } from "lucide-react";
 
 import { api, ApiError } from "../lib/api";
 import type { Reflection, ReflectionCreate, ReflectionUpdate } from "../lib/types";
@@ -178,6 +178,16 @@ function ReadView({
           <div className="text-xs text-muted-foreground mt-1">by {r.author}</div>
         </div>
         <div className="flex items-center gap-2">
+          <a
+            href={api.reflectionExportUrl(r.id)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 h-8 text-xs hover:bg-accent"
+            title="Export this reflection as a PDF"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export PDF
+          </a>
           <Button variant="outline" size="sm" onClick={onEdit} className="gap-2">
             <Pencil className="h-3.5 w-3.5" />
             Edit
@@ -229,7 +239,8 @@ function ReadView({
 
 function TagsBlock({ reflection: r }: { reflection: Reflection }) {
   const hasAny =
-    r.nqs_quality_areas.length +
+    r.children.length +
+      r.nqs_quality_areas.length +
       r.nqs_elements.length +
       r.eylf_outcomes.length +
       r.mtop_outcomes.length +
@@ -240,6 +251,7 @@ function TagsBlock({ reflection: r }: { reflection: Reflection }) {
 
   return (
     <section className="mt-6 space-y-3">
+      <TagGroup label="Children" ids={r.children} />
       <TagGroup label="NQS Quality Areas" ids={r.nqs_quality_areas} prefix="QA" />
       <TagGroup label="NQS Elements" ids={r.nqs_elements} />
       <TagGroup label="EYLF Outcomes" ids={r.eylf_outcomes} prefix="Outcome" />

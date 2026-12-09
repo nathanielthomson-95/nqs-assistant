@@ -347,6 +347,7 @@ class ReflectionBase(BaseModel):
     veyldf_outcomes: list[str] = []
     tags: list[str] = []
     attachments: list[ReflectionAttachment] = []
+    children: list[str] = []
     jurisdiction: Jurisdiction | None = None
     centre_id: int | None = None
     author: str = Field(min_length=1, max_length=200)
@@ -372,6 +373,7 @@ class ReflectionUpdate(BaseModel):
     veyldf_outcomes: list[str] | None = None
     tags: list[str] | None = None
     attachments: list[ReflectionAttachment] | None = None
+    children: list[str] | None = None
     jurisdiction: Jurisdiction | None = None
     centre_id: int | None = None
     author: str | None = Field(default=None, min_length=1, max_length=200)

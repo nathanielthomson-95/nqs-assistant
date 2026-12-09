@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { NotebookPen, Plus, Search, Users, User, Brain } from "lucide-react";
+import { Download, NotebookPen, Plus, Search, Users, User, Brain, X } from "lucide-react";
 
 import { api, ApiError } from "../lib/api";
 import type { Reflection, ReflectionKind } from "../lib/types";
@@ -20,6 +20,7 @@ export function ReflectionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [kindFilter, setKindFilter] = useState<ReflectionKind | "all">("all");
   const [query, setQuery] = useState("");
+  const [childFilter, setChildFilter] = useState("");
 
   useEffect(() => {
     const t = setTimeout(async () => {
@@ -29,6 +30,7 @@ export function ReflectionsPage() {
         const rows = await api.listReflections({
           kind: kindFilter === "all" ? undefined : kindFilter,
           q: query || undefined,
+          child: childFilter || undefined,
         });
         setReflections(rows);
       } catch (err) {
@@ -38,7 +40,13 @@ export function ReflectionsPage() {
       }
     }, 150);
     return () => clearTimeout(t);
-  }, [kindFilter, query]);
+  }, [kindFilter, query, childFilter]);
+
+  // Child suggestions pulled from the first few reflections' children lists,
+  // so a returning user can one-click filter by a name they've used before.
+  const suggestedChildren = Array.from(
+    new Set(reflections.flatMap((r) => r.children)),
+  ).slice(0, 8);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-8">
@@ -58,7 +66,7 @@ export function ReflectionsPage() {
         </Link>
       </header>
 
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex items-center gap-2 mb-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
@@ -70,6 +78,12 @@ export function ReflectionsPage() {
         </div>
         <KindFilter value={kindFilter} onChange={setKindFilter} />
       </div>
+
+      <ChildFilterBar
+        value={childFilter}
+        onChange={setChildFilter}
+        suggestions={suggestedChildren}
+      />
 
       {error && (
         <div className="p-3 mb-4 rounded-md border border-low/40 bg-low/10 text-sm text-low">
@@ -89,6 +103,69 @@ export function ReflectionsPage() {
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+function ChildFilterBar({
+  value,
+  onChange,
+  suggestions,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  suggestions: string[];
+}) {
+  // Suggestions that aren't the currently selected value, so the active
+  // filter doesn't show up twice.
+  const chips = suggestions.filter((s) => s.toLowerCase() !== value.toLowerCase());
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border bg-muted/20 px-3 py-2">
+      <span className="text-xs text-muted-foreground">Child:</span>
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="all children"
+        className="h-7 min-w-32 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5"
+        >
+          <X className="h-3 w-3" />
+          clear
+        </button>
+      )}
+      {chips.length > 0 && !value && (
+        <>
+          <span className="text-xs text-muted-foreground">quick:</span>
+          {chips.map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => onChange(name)}
+              className="rounded-full border border-border bg-background px-2 py-0.5 text-xs text-foreground hover:bg-accent"
+            >
+              {name}
+            </button>
+          ))}
+        </>
+      )}
+      {value && (
+        <a
+          href={api.portfolioExportUrl(value)}
+          target="_blank"
+          rel="noreferrer"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1 text-xs hover:bg-accent"
+          title={`Export ${value}'s learning portfolio as PDF`}
+        >
+          <Download className="h-3 w-3" />
+          Export {value}'s portfolio
+        </a>
       )}
     </div>
   );
@@ -170,6 +247,11 @@ function ReflectionRow({ reflection: r }: { reflection: Reflection }) {
           )}
         </div>
         <div className="text-right text-xs text-muted-foreground shrink-0">
+          {r.children.length > 0 && (
+            <div className="truncate max-w-32 text-foreground/80">
+              {r.children.join(", ")}
+            </div>
+          )}
           {tagCount > 0 && <div>{tagCount} tag{tagCount === 1 ? "" : "s"}</div>}
           {r.jurisdiction && <div className="mt-0.5">{r.jurisdiction}</div>}
         </div>
