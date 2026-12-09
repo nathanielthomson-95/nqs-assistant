@@ -129,7 +129,6 @@ export interface ChunksBulkResponse {
   chunks: ChunkData[];
 }
 
-/** Outcome of one sync pass, for the Settings page to display. */
 export interface SyncResult {
   changed: boolean;
   added: number;
@@ -150,7 +149,95 @@ export type SyncPhase =
 
 export interface SyncProgress {
   phase: SyncPhase;
-  /** For 'downloading', the fraction of changed chunks pulled so far. */
   fraction?: number;
   message?: string;
+}
+
+// --- Reflections ---
+
+export type ReflectionKind = "individual" | "team" | "critical";
+
+export type ReflectionAttachmentKind = "photo" | "note" | "link" | "file";
+
+export interface ReflectionAttachment {
+  kind: ReflectionAttachmentKind;
+  url?: string | null;
+  caption?: string | null;
+}
+
+export interface Reflection {
+  id: number;
+  title: string | null;
+  body: string;
+  kind: ReflectionKind;
+  nqs_quality_areas: string[];
+  nqs_elements: string[];
+  eylf_outcomes: string[];
+  mtop_outcomes: string[];
+  veyldf_outcomes: string[];
+  tags: string[];
+  attachments: ReflectionAttachment[];
+  jurisdiction: Jurisdiction | null;
+  centre_id: number | null;
+  author: string;
+  reflected_on: string;
+  mood: string | null;
+  is_private: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReflectionCreate {
+  title?: string | null;
+  body: string;
+  kind?: ReflectionKind;
+  nqs_quality_areas?: string[];
+  nqs_elements?: string[];
+  eylf_outcomes?: string[];
+  mtop_outcomes?: string[];
+  veyldf_outcomes?: string[];
+  tags?: string[];
+  attachments?: ReflectionAttachment[];
+  jurisdiction?: Jurisdiction | null;
+  centre_id?: number | null;
+  author: string;
+  reflected_on?: string | null;
+  mood?: string | null;
+  is_private?: boolean;
+}
+
+export type ReflectionUpdate = Partial<ReflectionCreate>;
+
+// Framework lookup payload from /frameworks
+
+export interface FrameworkItem {
+  id: string;
+  label: string;
+  description: string;
+}
+
+export interface Frameworks {
+  nqs_quality_areas: FrameworkItem[];
+  nqs_elements: FrameworkItem[];
+  eylf_outcomes: FrameworkItem[];
+  mtop_outcomes: FrameworkItem[];
+  veyldf_outcomes: FrameworkItem[];
+  reflection_kinds: FrameworkItem[];
+}
+
+// Link assist
+
+export interface ReflectionAssistSuggestion {
+  id: string;
+  label: string;
+  reason: string;
+}
+
+export interface ReflectionAssistResult {
+  suggested_kind: ReflectionKind | null;
+  nqs_quality_areas: ReflectionAssistSuggestion[];
+  nqs_elements: ReflectionAssistSuggestion[];
+  eylf_outcomes: ReflectionAssistSuggestion[];
+  mtop_outcomes: ReflectionAssistSuggestion[];
+  veyldf_outcomes: ReflectionAssistSuggestion[];
 }

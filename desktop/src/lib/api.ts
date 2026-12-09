@@ -13,11 +13,17 @@ import type {
   ComplianceAnswer,
   ContentManifest,
   ContentVersion,
+  Frameworks,
   HealthResponse,
   Jurisdiction,
   Question,
   RatioRequest,
   RatioResponse,
+  Reflection,
+  ReflectionAssistResult,
+  ReflectionCreate,
+  ReflectionKind,
+  ReflectionUpdate,
 } from "./types";
 
 const DEFAULT_API_BASE = "https://nqs-api.fly.dev";
@@ -68,10 +74,48 @@ export const api = {
     request<ComplianceAnswer>("/ask", { method: "POST", body: JSON.stringify(payload) }),
   ratio: (payload: RatioRequest) =>
     request<RatioResponse>("/ratio", { method: "POST", body: JSON.stringify(payload) }),
+
   contentVersion: () => request<ContentVersion>("/content/version"),
   contentManifest: () => request<ContentManifest>("/content/manifest"),
   contentChunks: (payload: ChunksBulkRequest) =>
     request<ChunksBulkResponse>("/content/chunks", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  frameworks: () => request<Frameworks>("/frameworks"),
+
+  listReflections: (params: {
+    limit?: number;
+    offset?: number;
+    kind?: ReflectionKind;
+    jurisdiction?: Jurisdiction;
+    author?: string;
+    q?: string;
+  } = {}) => {
+    const search = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== "") search.set(k, String(v));
+    }
+    const qs = search.toString();
+    return request<Reflection[]>(`/reflections${qs ? `?${qs}` : ""}`);
+  },
+  getReflection: (id: number) => request<Reflection>(`/reflections/${id}`),
+  createReflection: (payload: ReflectionCreate) =>
+    request<Reflection>("/reflections", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateReflection: (id: number, payload: ReflectionUpdate) =>
+    request<Reflection>(`/reflections/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteReflection: (id: number) =>
+    request<void>(`/reflections/${id}`, { method: "DELETE" }),
+
+  assistReflection: (payload: { body: string; title?: string | null }) =>
+    request<ReflectionAssistResult>("/reflections/assist", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

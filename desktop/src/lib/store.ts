@@ -29,6 +29,11 @@ interface AppState {
   autoSyncOnStartup: boolean;
   setAutoSyncOnStartup: (v: boolean) => void;
 
+  /** Name used as the author on new reflections. Settable in Settings so
+   * the reflection form doesn't ask every time. */
+  authorName: string;
+  setAuthorName: (name: string) => void;
+
   // Transient, not persisted.
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
@@ -58,6 +63,9 @@ export const useAppStore = create<AppState>()(
       autoSyncOnStartup: true,
       setAutoSyncOnStartup: (autoSyncOnStartup) => set({ autoSyncOnStartup }),
 
+      authorName: "",
+      setAuthorName: (authorName) => set({ authorName }),
+
       commandOpen: false,
       setCommandOpen: (commandOpen) => set({ commandOpen }),
 
@@ -75,6 +83,7 @@ export const useAppStore = create<AppState>()(
         mode: state.mode,
         sidebarCollapsed: state.sidebarCollapsed,
         autoSyncOnStartup: state.autoSyncOnStartup,
+        authorName: state.authorName,
       }),
     },
   ),
