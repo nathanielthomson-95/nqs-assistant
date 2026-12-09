@@ -227,6 +227,134 @@ export interface Frameworks {
   reflection_kinds: FrameworkItem[];
 }
 
+// --- QIP (Quality Improvement Plan) ---
+//
+// Mirrors backend app/schemas.py. See services/qip.py for persistence.
+
+export type QipKind = "strength" | "improvement";
+export type QipStatus = "proposed" | "active" | "achieved" | "carried_forward";
+export type QipQualityArea = "1" | "2" | "3" | "4" | "5" | "6" | "7";
+export type ExceedingTheme =
+  | "critical_reflection"
+  | "embedded_practice"
+  | "meaningful_engagement";
+
+export type QipEvidenceKind =
+  | "reflection"
+  | "photo"
+  | "document"
+  | "observation"
+  | "link"
+  | "other";
+
+export interface QipProgressNote {
+  at: string;
+  author: string;
+  text: string;
+}
+
+export interface QipEvidence {
+  kind: QipEvidenceKind;
+  label: string;
+  ref?: string | null;
+  note?: string | null;
+  at: string;
+}
+
+export interface QipGoal {
+  id: number;
+  title: string;
+  quality_area: QipQualityArea;
+  kind: QipKind;
+  status: QipStatus;
+  current_practice: string;
+  goal_statement: string;
+  strategies: string;
+  success_measure: string;
+  responsibility: string | null;
+  timeframe_text: string | null;
+  target_date: string | null;
+  family_input: string | null;
+  child_voice: string | null;
+  nqs_elements: string[];
+  eylf_outcomes: string[];
+  mtop_outcomes: string[];
+  veyldf_outcomes: string[];
+  exceeding_themes: ExceedingTheme[];
+  progress_notes: QipProgressNote[];
+  evidence: QipEvidence[];
+  centre_id: number | null;
+  author: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QipGoalCreate {
+  title: string;
+  quality_area: QipQualityArea;
+  kind: QipKind;
+  status?: QipStatus;
+  current_practice?: string;
+  goal_statement?: string;
+  strategies?: string;
+  success_measure?: string;
+  responsibility?: string | null;
+  timeframe_text?: string | null;
+  target_date?: string | null;
+  family_input?: string | null;
+  child_voice?: string | null;
+  nqs_elements?: string[];
+  eylf_outcomes?: string[];
+  mtop_outcomes?: string[];
+  veyldf_outcomes?: string[];
+  exceeding_themes?: ExceedingTheme[];
+  progress_notes?: QipProgressNote[];
+  evidence?: QipEvidence[];
+  centre_id?: number | null;
+  author: string;
+}
+
+export type QipGoalUpdate = Partial<QipGoalCreate>;
+
+/** Human-readable labels and hints for the UI. The hint is the one-line
+ * plain-language gist of what the QA is actually about, so the educator
+ * doesn't have to remember the official wording. */
+export const QIP_QUALITY_AREAS: {
+  id: QipQualityArea;
+  label: string;
+  hint: string;
+}[] = [
+  { id: "1", label: "Educational program and practice", hint: "What you plan, how you program, how children learn." },
+  { id: "2", label: "Children's health and safety", hint: "Food, sleep, hygiene, supervision, keeping children safe." },
+  { id: "3", label: "Physical environment", hint: "The spaces indoors and out, resources, sustainability." },
+  { id: "4", label: "Staffing arrangements", hint: "Ratios, qualifications, continuity, how the team works together." },
+  { id: "5", label: "Relationships with children", hint: "How educators relate to children; children's relationships with each other." },
+  { id: "6", label: "Collaborative partnerships", hint: "Families and the wider community." },
+  { id: "7", label: "Governance and leadership", hint: "How the service is led, policies, continuous improvement." },
+];
+
+export const EXCEEDING_THEMES: {
+  id: ExceedingTheme;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    id: "embedded_practice",
+    label: "Practice is embedded in service operations",
+    hint: "It's just how we do things, not a one-off.",
+  },
+  {
+    id: "critical_reflection",
+    label: "Practice is informed by critical reflection",
+    hint: "The team reflects, challenges, and refines.",
+  },
+  {
+    id: "meaningful_engagement",
+    label: "Practice is shaped by meaningful engagement with families and/or the community",
+    hint: "Families and community genuinely shape what we do.",
+  },
+];
+
 // Link assist
 
 export interface ReflectionAssistSuggestion {

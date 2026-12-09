@@ -388,3 +388,153 @@ class ReflectionRead(ReflectionBase):
     id: int
     created_at: datetime
     updated_at: datetime
+
+
+# --- QIP ---
+
+class QipKind(str, Enum):
+    """strength    : a current practice the service celebrates and plans to keep
+    improvement : an area the service wants to lift
+
+    QIPs under ACECQA's expectation document BOTH; a plan that lists
+    only improvements and no strengths misses the mandate."""
+    STRENGTH = "strength"
+    IMPROVEMENT = "improvement"
+
+
+class QipStatus(str, Enum):
+    """proposed         : drafted, not yet acted on
+    active           : in effect and being worked on
+    achieved         : outcome reached
+    carried_forward  : rolled into the next planning cycle (not done, not dropped)"""
+    PROPOSED = "proposed"
+    ACTIVE = "active"
+    ACHIEVED = "achieved"
+    CARRIED_FORWARD = "carried_forward"
+
+
+class ExceedingTheme(str, Enum):
+    """The three themes a service must demonstrate at the standard level
+    to be rated Exceeding NQS for that standard."""
+    CRITICAL_REFLECTION = "critical_reflection"
+    EMBEDDED_PRACTICE = "embedded_practice"
+    MEANINGFUL_ENGAGEMENT = "meaningful_engagement"
+
+
+class QipQualityArea(str, Enum):
+    """The seven NQS Quality Areas. Stored as strings "1".."7"."""
+    QA1 = "1"
+    QA2 = "2"
+    QA3 = "3"
+    QA4 = "4"
+    QA5 = "5"
+    QA6 = "6"
+    QA7 = "7"
+
+
+class QipProgressNote(BaseModel):
+    """One note appended to a goal over time. 'author' is free text now,
+    user_id FK when auth lands."""
+    date: date
+    note: str = Field(min_length=1)
+    author: str = Field(min_length=1, max_length=200)
+
+
+class QipEvidenceKind(str, Enum):
+    """reflection : links to a Reflection row by id
+    document   : a file or external link
+    note       : a free-text note
+    external   : a reference outside the system (ACECQA guide page etc)"""
+    REFLECTION = "reflection"
+    DOCUMENT = "document"
+    NOTE = "note"
+    EXTERNAL = "external"
+
+
+class QipEvidence(BaseModel):
+    kind: QipEvidenceKind
+    reflection_id: int | None = None
+    caption: str | None = None
+    url: str | None = None
+    note: str | None = None
+
+
+class QipGoalBase(BaseModel):
+    """Fields shared across create and read. All long-text body fields
+    default to empty string so a goal can be saved as a bare title +
+    QA + kind and fleshed out later. This matches how ACECQA say
+    services actually build QIPs - iteratively, not in one sitting."""
+    title: str = Field(min_length=1, max_length=300)
+    quality_area: QipQualityArea
+    kind: QipKind
+    status: QipStatus = QipStatus.PROPOSED
+
+    current_practice: str = ""
+    goal_statement: str = ""
+    strategies: str = ""
+    success_measure: str = ""
+
+    responsibility: str | None = Field(default=None, max_length=200)
+    timeframe_text: str | None = Field(default=None, max_length=200)
+    target_date: date | None = None
+
+    family_input: str | None = None
+    child_voice: str | None = None
+
+    nqs_elements: list[str] = []
+    eylf_outcomes: list[str] = []
+    mtop_outcomes: list[str] = []
+    veyldf_outcomes: list[str] = []
+    exceeding_themes: list[ExceedingTheme] = []
+
+    progress_notes: list[QipProgressNote] = []
+    evidence: list[QipEvidence] = []
+
+    centre_id: int | None = None
+    author: str = Field(min_length=1, max_length=200)
+
+
+class QipGoalCreate(QipGoalBase):
+    pass
+
+
+class QipGoalUpdate(BaseModel):
+    """Partial update. Any field left unset is untouched; lists set to
+    [] clear the field. Empty strings on body fields are allowed and
+    mean 'cleared', matching how educators iterate."""
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    quality_area: QipQualityArea | None = None
+    kind: QipKind | None = None
+    status: QipStatus | None = None
+
+    current_practice: str | None = None
+    goal_statement: str | None = None
+    strategies: str | None = None
+    success_measure: str | None = None
+
+    responsibility: str | None = Field(default=None, max_length=200)
+    timeframe_text: str | None = Field(default=None, max_length=200)
+    target_date: date | None = None
+
+    family_input: str | None = None
+    child_voice: str | None = None
+
+    nqs_elements: list[str] | None = None
+    eylf_outcomes: list[str] | None = None
+    mtop_outcomes: list[str] | None = None
+    veyldf_outcomes: list[str] | None = None
+    exceeding_themes: list[ExceedingTheme] | None = None
+
+    progress_notes: list[QipProgressNote] | None = None
+    evidence: list[QipEvidence] | None = None
+
+    centre_id: int | None = None
+    author: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class QipGoalRead(QipGoalBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    updated_at: datetime
