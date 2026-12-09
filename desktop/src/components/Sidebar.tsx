@@ -1,0 +1,244 @@
+import { NavLink } from "react-router-dom";
+import {
+  MessageSquareText,
+  Calculator,
+  ListChecks,
+  FileText,
+  ScrollText,
+  AlertOctagon,
+  BadgeCheck,
+  ClipboardCheck,
+  Settings as SettingsIcon,
+  Search,
+  ChevronsLeft,
+  ChevronsRight,
+  CircleDot,
+} from "lucide-react";
+import { Separator } from "./ui/separator";
+import { Kbd } from "./ui/kbd";
+import { useAppStore } from "../lib/store";
+import { cn } from "../lib/utils";
+
+/**
+ * Left sidebar. Workspace identity at the top, nav in the middle, status
+ * at the bottom. Collapses to icon-only via the chevron toggle.
+ *
+ * Nav items for v2+ features are shown with a dim style and a "soon"
+ * label rather than hidden, so returning users see where things are
+ * going and the shape of the product reads whole.
+ */
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  shortcut?: string;
+  comingSoon?: boolean;
+}
+
+const PRIMARY_ITEMS: NavItem[] = [
+  { to: "/", label: "Ask", icon: MessageSquareText, shortcut: "A" },
+  { to: "/ratio", label: "Ratio", icon: Calculator, shortcut: "R" },
+];
+
+const WORKFLOW_ITEMS: NavItem[] = [
+  { to: "/scenarios", label: "Scenarios", icon: ListChecks, comingSoon: true },
+  { to: "/policies", label: "Policies", icon: FileText, comingSoon: true },
+  { to: "/log", label: "Decision log", icon: ScrollText, comingSoon: true },
+];
+
+const COMPLIANCE_ITEMS: NavItem[] = [
+  { to: "/incidents", label: "Incidents", icon: AlertOctagon, comingSoon: true },
+  { to: "/qualifications", label: "Qualifications", icon: BadgeCheck, comingSoon: true },
+  { to: "/self-assessment", label: "Self-assessment", icon: ClipboardCheck, comingSoon: true },
+];
+
+export function Sidebar() {
+  const { sidebarCollapsed, setSidebarCollapsed, setCommandOpen, jurisdiction, mode } =
+    useAppStore();
+  const collapsed = sidebarCollapsed;
+
+  return (
+    <aside
+      className={cn(
+        "flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width]",
+        collapsed ? "w-14" : "w-60",
+      )}
+    >
+      {/* Brand */}
+      <div className="flex h-12 items-center gap-2 px-3 shrink-0">
+        <div className="grid h-7 w-7 place-items-center rounded-md bg-primary text-primary-foreground font-serif text-sm font-semibold">
+          P
+        </div>
+        {!collapsed && (
+          <div className="flex-1 min-w-0">
+            <div className="font-serif text-sm leading-tight">Precedent</div>
+            <div className="text-[10px] text-muted-foreground leading-tight truncate">
+              Compliance interpreter
+            </div>
+          </div>
+        )}
+      </div>
+
+      <Separator />
+
+      {/* Command palette launcher */}
+      <button
+        type="button"
+        onClick={() => setCommandOpen(true)}
+        className={cn(
+          "mx-2 my-2 flex items-center gap-2 rounded-md border border-sidebar-border bg-background/50 hover:bg-background text-xs text-muted-foreground transition-colors",
+          collapsed ? "h-8 w-8 mx-auto justify-center" : "h-8 px-2",
+        )}
+        title="Search and commands (Ctrl+K)"
+      >
+        <Search className="h-3.5 w-3.5 shrink-0" />
+        {!collapsed && (
+          <>
+            <span className="flex-1 text-left">Search</span>
+            <Kbd>Ctrl K</Kbd>
+          </>
+        )}
+      </button>
+
+      {/* Nav */}
+      <nav className="flex-1 overflow-y-auto px-2 pb-2 space-y-4">
+        <NavSection title="Workspace" collapsed={collapsed} items={PRIMARY_ITEMS} />
+        <NavSection title="Workflows" collapsed={collapsed} items={WORKFLOW_ITEMS} />
+        <NavSection title="Compliance" collapsed={collapsed} items={COMPLIANCE_ITEMS} />
+      </nav>
+
+      <Separator />
+
+      {/* Status strip + collapse toggle */}
+      <div className="p-2 space-y-1">
+        <NavLink
+          to="/settings"
+          className={({ isActive }) =>
+            cn(
+              "flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors",
+              collapsed && "justify-center",
+              isActive
+                ? "bg-accent text-accent-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+            )
+          }
+          title="Settings"
+        >
+          <SettingsIcon className="h-4 w-4 shrink-0" />
+          {!collapsed && <span>Settings</span>}
+        </NavLink>
+
+        {!collapsed && (
+          <div className="px-2 py-1.5 text-[10px] text-muted-foreground flex items-center gap-2">
+            <span className="rounded border border-sidebar-border px-1.5 py-0.5 font-medium text-foreground">
+              {jurisdiction ?? "No jurisdiction"}
+            </span>
+            <span className="flex items-center gap-1">
+              <CircleDot
+                className={cn(
+                  "h-2.5 w-2.5",
+                  mode === "online" ? "text-high" : "text-muted-foreground",
+                )}
+              />
+              {mode}
+            </span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setSidebarCollapsed(!collapsed)}
+          className={cn(
+            "flex items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground w-full",
+            collapsed && "justify-center",
+          )}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? (
+            <ChevronsRight className="h-4 w-4" />
+          ) : (
+            <>
+              <ChevronsLeft className="h-4 w-4" />
+              <span>Collapse</span>
+            </>
+          )}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function NavSection({
+  title,
+  items,
+  collapsed,
+}: {
+  title: string;
+  items: NavItem[];
+  collapsed: boolean;
+}) {
+  return (
+    <div>
+      {!collapsed && (
+        <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+          {title}
+        </div>
+      )}
+      <div className="space-y-0.5">
+        {items.map((item) => (
+          <NavItemRow key={item.to} item={item} collapsed={collapsed} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NavItemRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
+  const { icon: Icon, label, to, comingSoon, shortcut } = item;
+
+  if (comingSoon) {
+    return (
+      <div
+        className={cn(
+          "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground/60 cursor-not-allowed",
+          collapsed && "justify-center",
+        )}
+        title={`${label} (coming in a later phase)`}
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        {!collapsed && (
+          <>
+            <span className="flex-1 truncate">{label}</span>
+            <span className="text-[9px] uppercase tracking-wider">soon</span>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <NavLink
+      to={to}
+      end={to === "/"}
+      className={({ isActive }) =>
+        cn(
+          "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors",
+          collapsed && "justify-center",
+          isActive
+            ? "bg-accent text-accent-foreground font-medium"
+            : "text-sidebar-foreground/90 hover:bg-accent hover:text-accent-foreground",
+        )
+      }
+      title={label}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      {!collapsed && (
+        <>
+          <span className="flex-1 truncate">{label}</span>
+          {shortcut && <Kbd>{shortcut}</Kbd>}
+        </>
+      )}
+    </NavLink>
+  );
+}
