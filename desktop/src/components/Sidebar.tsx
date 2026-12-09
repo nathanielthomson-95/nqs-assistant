@@ -69,9 +69,11 @@ export function Sidebar() {
     >
       {/* Brand */}
       <div className="flex h-12 items-center gap-2 px-3 shrink-0">
-        <div className="grid h-7 w-7 place-items-center rounded-md bg-primary text-primary-foreground font-serif text-sm font-semibold">
-          P
-        </div>
+        <img
+          src="/brand-icon.png"
+          alt="Precedent"
+          className="h-7 w-7 rounded-md shrink-0"
+        />
         {!collapsed && (
           <div className="flex-1 min-w-0">
             <div className="font-serif text-sm leading-tight">Precedent</div>
