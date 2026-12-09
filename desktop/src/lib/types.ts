@@ -1,9 +1,5 @@
 /**
  * API types. Mirrors the backend's app/schemas.py.
- *
- * Kept hand-written rather than generated because the backend's OpenAPI
- * is the authoritative source and these are small enough to maintain.
- * Imported by every page and by the store.
  */
 
 export type Jurisdiction =
@@ -52,11 +48,19 @@ export interface Question {
   rewrite?: boolean;
 }
 
+/** Two calculation modes for Regulation 123 educator-to-child ratios.
+ * per_room (default, safe): each age band ceiled to a whole educator
+ *   then summed. For services that staff dedicated age-grouped rooms.
+ * service_wide: fractional educators summed across bands then ceiled once.
+ *   For genuine mixed-age settings under Regulation 123(2). */
+export type RatioMode = "per_room" | "service_wide";
+
 export interface RatioRequest {
   under_24_months: number;
   over_24_under_36_months: number;
   over_36_months_preschool_and_under: number;
   jurisdiction: Jurisdiction;
+  mode: RatioMode;
 }
 
 export interface RatioBreakdown {
@@ -69,7 +73,9 @@ export interface RatioBreakdown {
 
 export interface RatioResponse {
   educators_required: number;
+  alternate_mode_educators_required: number;
   minimum_two_educators_rule_applied: boolean;
+  mode: RatioMode;
   breakdown: RatioBreakdown[];
   jurisdiction: Jurisdiction;
   notes: string[];

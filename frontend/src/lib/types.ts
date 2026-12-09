@@ -47,11 +47,17 @@ export interface Question {
   rewrite?: boolean;
 }
 
+/** Two calculation modes for Regulation 123.
+ * per_room (default, safe): each age band ceiled to a whole educator then summed.
+ * service_wide: fractional educators summed across bands then ceiled once. */
+export type RatioMode = "per_room" | "service_wide";
+
 export interface RatioRequest {
   under_24_months: number;
   over_24_under_36_months: number;
   over_36_months_preschool_and_under: number;
   jurisdiction: Jurisdiction;
+  mode: RatioMode;
 }
 
 export interface RatioBreakdown {
@@ -64,7 +70,9 @@ export interface RatioBreakdown {
 
 export interface RatioResponse {
   educators_required: number;
+  alternate_mode_educators_required: number;
   minimum_two_educators_rule_applied: boolean;
+  mode: RatioMode;
   breakdown: RatioBreakdown[];
   jurisdiction: Jurisdiction;
   notes: string[];

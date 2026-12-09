@@ -110,21 +110,34 @@ class StreamEvent(BaseModel):
 
 # --- Ratios ---
 
+RatioMode = Literal["per_room", "service_wide"]
+
+
 class RatioRequest(BaseModel):
     """A snapshot of a room: how many children of each age band are present.
 
     All counts default to zero. Totals are checked against the operational
     rules in the response (minimum two educators from the second child
     onwards, for example).
+
+    mode selects the calculation method:
+    - "per_room" (default, safe): each age band ceiled to a whole educator
+      then summed. Models dedicated age-grouped rooms where an educator
+      cannot physically share two rooms at once.
+    - "service_wide": fractional educators summed across bands then ceiled
+      once. Only valid for genuine mixed-age settings under Reg 123(2).
     """
     under_24_months: int = Field(default=0, ge=0, le=200)
     over_24_under_36_months: int = Field(default=0, ge=0, le=200)
     over_36_months_preschool_and_under: int = Field(default=0, ge=0, le=200)
     jurisdiction: Jurisdiction = Jurisdiction.NSW
+    mode: RatioMode = "per_room"
 
 
 class RatioBreakdown(BaseModel):
-    """Per-age-band breakdown of how many educators are needed."""
+    """Per-age-band breakdown. educators_required is the EXACT fraction
+    the band contributes, regardless of mode; the UI can show "0.40" so
+    a director can see how the band adds up."""
     label: str
     children: int
     ratio: str
@@ -134,7 +147,9 @@ class RatioBreakdown(BaseModel):
 
 class RatioResponse(BaseModel):
     educators_required: int
+    alternate_mode_educators_required: int
     minimum_two_educators_rule_applied: bool
+    mode: RatioMode
     breakdown: list[RatioBreakdown]
     jurisdiction: Jurisdiction
     notes: list[str] = []
