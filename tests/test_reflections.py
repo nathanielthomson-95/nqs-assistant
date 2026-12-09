@@ -224,7 +224,7 @@ def test_assist_parses_model_suggestions(client):
         '  "veyldf_outcomes": []\n'
         '}'
     )
-    with patch("app.services.reflection_assist._call_model", return_value=mocked):
+    with patch("app.services.reflection_assist._call_structured", return_value=mocked):
         response = client.post(
             "/reflections/assist",
             json={
@@ -245,7 +245,7 @@ def test_assist_parses_model_suggestions(client):
 
 def test_assist_tolerates_fenced_json(client):
     mocked = "```json\n{\"nqs_quality_areas\": [], \"nqs_elements\": [], \"eylf_outcomes\": [], \"mtop_outcomes\": [], \"veyldf_outcomes\": []}\n```"
-    with patch("app.services.reflection_assist._call_model", return_value=mocked):
+    with patch("app.services.reflection_assist._call_structured", return_value=mocked):
         response = client.post(
             "/reflections/assist",
             json={"body": "A reflection long enough to pass the length check for assist."},
@@ -255,7 +255,7 @@ def test_assist_tolerates_fenced_json(client):
 
 
 def test_assist_returns_empty_on_bad_json(client):
-    with patch("app.services.reflection_assist._call_model", return_value="not JSON at all"):
+    with patch("app.services.reflection_assist._call_structured", return_value="not JSON at all"):
         response = client.post(
             "/reflections/assist",
             json={"body": "A reflection long enough to pass the length check for assist."},
