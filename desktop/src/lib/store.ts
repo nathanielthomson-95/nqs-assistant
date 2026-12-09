@@ -43,6 +43,24 @@ interface AppState {
 
   syncProgress: SyncProgress;
   setSyncProgress: (p: SyncProgress) => void;
+
+  /** Non-null when the updater found a newer signed release.
+   * `raw` is the Tauri plugin's Update object kept opaque so we don't
+   * import @tauri-apps/plugin-updater types at module-top. */
+  availableUpdate: AvailableUpdate | null;
+  setAvailableUpdate: (u: AvailableUpdate | null) => void;
+}
+
+export interface AvailableUpdate {
+  version: string;
+  currentVersion: string;
+  date: string | null;
+  body: string;
+  /** Opaque passthrough of Tauri's Update object. Typed loosely so
+   * callers can pass their own event-shape callback without a cast;
+   * the only method we actually invoke is `downloadAndInstall`. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  raw: { downloadAndInstall: (onEvent?: any) => Promise<void> };
 }
 
 export const useAppStore = create<AppState>()(
@@ -74,6 +92,9 @@ export const useAppStore = create<AppState>()(
 
       syncProgress: { phase: "idle" },
       setSyncProgress: (syncProgress) => set({ syncProgress }),
+
+      availableUpdate: null,
+      setAvailableUpdate: (availableUpdate) => set({ availableUpdate }),
     }),
     {
       name: "precedent-prefs",

@@ -5,6 +5,8 @@ import { StatusBar } from "../components/StatusBar";
 import { CommandPalette } from "../components/CommandPalette";
 import { useAppStore, applyTheme } from "../lib/store";
 import { useAutoSync } from "../hooks/useAutoSync";
+import { useUpdateCheck } from "../hooks/useUpdateCheck";
+import { UpdatePrompt } from "../components/UpdatePrompt";
 
 /**
  * The main window shell. Sidebar on the left, scrollable content area in
@@ -23,6 +25,7 @@ export function AppLayout() {
   }, [theme]);
 
   useAutoSync();
+  useUpdateCheck();
 
   return (
     <div className="flex h-screen w-screen flex-col bg-background text-foreground">
@@ -34,6 +37,7 @@ export function AppLayout() {
       </div>
       <StatusBar />
       <CommandPalette />
+      <UpdatePrompt />
     </div>
   );
 }
