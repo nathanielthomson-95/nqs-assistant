@@ -23,9 +23,10 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import Literal
 
-from google.genai import types
+from google.genai import errors as genai_errors, types
 from pydantic import BaseModel, ValidationError
 
 from app.services.frameworks import (
@@ -61,12 +62,17 @@ class _Suggestion(BaseModel):
 
 
 class AssistResult(BaseModel):
+    """Suggestions payload. `error` is set when the assist couldn't
+    complete (model overloaded, bad JSON, etc.) so the UI can show a
+    specific message instead of rendering an empty 'no suggestions'
+    state."""
     suggested_kind: Literal["individual", "team", "critical"] | None = None
     nqs_quality_areas: list[_Suggestion] = []
     nqs_elements: list[_Suggestion] = []
     eylf_outcomes: list[_Suggestion] = []
     mtop_outcomes: list[_Suggestion] = []
     veyldf_outcomes: list[_Suggestion] = []
+    error: str | None = None
 
 
 def _options(items: list[dict]) -> str:
@@ -84,61 +90,66 @@ def _build_prompt(body: str, title: str | None) -> str:
         "MTOP v2.0 Outcomes (only if the setting is school age care, 6-12):\n" + _options(MTOP_OUTCOMES) + "\n\n"
         "VEYLDF Outcomes (only if the setting is Victoria):\n" + _options(VEYLDF_OUTCOMES) + "\n\n"
         "Reflection kinds:\n" + _options(REFLECTION_KINDS) + "\n\n"
-        "Return suggestions as structured JSON matching the schema. "
-        "The `id` field must be one of the ids listed above for that framework."
+        "Return a JSON object with this exact shape (every key present; arrays empty if nothing fits):\n"
+        "{\n"
+        '  "suggested_kind": "individual" | "team" | "critical" | null,\n'
+        '  "nqs_quality_areas": [{"id": "<id>", "label": "<label>", "reason": "<one sentence>"}, ...],\n'
+        '  "nqs_elements":      [{"id": "<id>", "label": "<label>", "reason": "<one sentence>"}, ...],\n'
+        '  "eylf_outcomes":     [{"id": "<id>", "label": "<label>", "reason": "<one sentence>"}, ...],\n'
+        '  "mtop_outcomes":     [{"id": "<id>", "label": "<label>", "reason": "<one sentence>"}, ...],\n'
+        '  "veyldf_outcomes":   [{"id": "<id>", "label": "<label>", "reason": "<one sentence>"}, ...]\n'
+        "}\n"
+        "The `id` field must be one of the ids listed above for that framework. "
+        "Return the JSON object only; no prose before or after it."
     )
 
 
-# JSON schema for Gemini structured output. Describes the AssistResult
-# shape explicitly rather than relying on pydantic conversion, because
-# Gemini's SDK schema grammar is a strict subset of JSON schema.
-_SUGGESTION_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "id": {"type": "string"},
-        "label": {"type": "string"},
-        "reason": {"type": "string"},
-    },
-    "required": ["id", "label", "reason"],
-}
-
-_RESPONSE_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "suggested_kind": {
-            "type": "string",
-            "enum": ["individual", "team", "critical"],
-            "nullable": True,
-        },
-        "nqs_quality_areas": {"type": "array", "items": _SUGGESTION_SCHEMA},
-        "nqs_elements": {"type": "array", "items": _SUGGESTION_SCHEMA},
-        "eylf_outcomes": {"type": "array", "items": _SUGGESTION_SCHEMA},
-        "mtop_outcomes": {"type": "array", "items": _SUGGESTION_SCHEMA},
-        "veyldf_outcomes": {"type": "array", "items": _SUGGESTION_SCHEMA},
-    },
-    "required": [
-        "nqs_quality_areas",
-        "nqs_elements",
-        "eylf_outcomes",
-        "mtop_outcomes",
-        "veyldf_outcomes",
-    ],
-}
+_RETRY_CODES = (429, 500, 502, 503, 504)
+_MAX_ATTEMPTS = 3
+_BACKOFF_SECONDS = (0.6, 1.5, 3.5)
 
 
 def _call_structured(prompt: str) -> str:
-    """Direct Gemini call with structured output. Returns raw JSON text."""
-    response = get_client().models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM,
-            max_output_tokens=1400,
-            response_mime_type="application/json",
-            response_schema=_RESPONSE_SCHEMA,
-        ),
-    )
-    return response.text or "{}"
+    """Direct Gemini call asking for JSON output.
+
+    Uses response_mime_type="application/json" without a response_schema:
+    the SDK's schema grammar is picky about enums and nullable fields,
+    and passing a plain dict silently errors. The mime type alone is
+    enough to coax clean JSON out of the model when the prompt describes
+    the shape, and _parse handles the rare stray markdown fence.
+
+    Retries 429/500/502/503/504 with short exponential backoff: Gemini's
+    free tier 503s intermittently under load, and the whole request is
+    idempotent, so retrying is safe.
+    """
+    last_error: Exception | None = None
+    for attempt in range(_MAX_ATTEMPTS):
+        try:
+            response = get_client().models.generate_content(
+                model=MODEL_NAME,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM,
+                    max_output_tokens=1400,
+                    response_mime_type="application/json",
+                ),
+            )
+            return response.text or "{}"
+        except genai_errors.APIError as err:
+            last_error = err
+            code = getattr(err, "code", None) or getattr(err, "status_code", None)
+            if code not in _RETRY_CODES or attempt == _MAX_ATTEMPTS - 1:
+                raise
+            logger.warning(
+                "assist retry %d/%d after %s %s",
+                attempt + 1,
+                _MAX_ATTEMPTS - 1,
+                code,
+                getattr(err, "message", str(err))[:120],
+            )
+            time.sleep(_BACKOFF_SECONDS[attempt])
+    # Unreachable, but keeps type checkers happy.
+    raise last_error if last_error else RuntimeError("assist call failed with no error")
 
 
 def _parse(raw: str) -> AssistResult:
@@ -168,17 +179,25 @@ def _parse(raw: str) -> AssistResult:
 
 
 def suggest(body: str, title: str | None = None) -> AssistResult:
-    """Main entry point. Returns a validated AssistResult; on any error
-    returns an empty result so the client UI renders a clean 'no
-    suggestions' state rather than an error."""
+    """Main entry point. Returns a validated AssistResult; on transient
+    errors the result carries an `error` string so the UI can show
+    'model is busy, try again' rather than 'no suggestions'."""
     if not body or len(body.strip()) < 20:
         return AssistResult()
     prompt = _build_prompt(body, title)
     try:
         raw = _call_structured(prompt)
+    except genai_errors.APIError as err:
+        code = getattr(err, "code", None) or getattr(err, "status_code", None)
+        logger.warning("assist LLM API error after retries: %s %s", code, err)
+        if code in _RETRY_CODES:
+            return AssistResult(
+                error="The model is busy right now. Please try again in a moment."
+            )
+        return AssistResult(error="Could not reach the model. Please try again.")
     except Exception as err:
         logger.exception("assist LLM call failed: %s", err)
-        return AssistResult()
+        return AssistResult(error="Something went wrong. Please try again.")
     result = _parse(raw)
     logger.info(
         "assist produced qa=%d el=%d eylf=%d mtop=%d veyldf=%d kind=%s",
