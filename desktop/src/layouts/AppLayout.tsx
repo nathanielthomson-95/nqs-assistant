@@ -4,6 +4,7 @@ import { Sidebar } from "../components/Sidebar";
 import { StatusBar } from "../components/StatusBar";
 import { CommandPalette } from "../components/CommandPalette";
 import { useAppStore, applyTheme } from "../lib/store";
+import { useAutoSync } from "../hooks/useAutoSync";
 
 /**
  * The main window shell. Sidebar on the left, scrollable content area in
@@ -20,6 +21,8 @@ export function AppLayout() {
     media.addEventListener("change", listener);
     return () => media.removeEventListener("change", listener);
   }, [theme]);
+
+  useAutoSync();
 
   return (
     <div className="flex h-screen w-screen flex-col bg-background text-foreground">

@@ -2,13 +2,16 @@
  * Precedent app state.
  *
  * Only the handful of things that need to live across the session:
- * jurisdiction, theme, online/offline preference, command palette open.
- * Everything else is page-local.
+ * jurisdiction, theme, online/offline preference, command palette open,
+ * and the content-sync preference.
+ *
+ * Transient sync progress lives here too but isn't persisted; the last
+ * durable result is hydrated from SQLite in the Settings page.
  */
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Jurisdiction } from "./types";
+import type { Jurisdiction, SyncProgress } from "./types";
 
 type Theme = "light" | "dark" | "system";
 type Mode = "online" | "offline";
@@ -23,12 +26,18 @@ interface AppState {
   mode: Mode;
   setMode: (m: Mode) => void;
 
-  // Not persisted; transient UI.
+  autoSyncOnStartup: boolean;
+  setAutoSyncOnStartup: (v: boolean) => void;
+
+  // Transient, not persisted.
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
 
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
+
+  syncProgress: SyncProgress;
+  setSyncProgress: (p: SyncProgress) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -40,16 +49,23 @@ export const useAppStore = create<AppState>()(
       theme: "system",
       setTheme: (t) => set({ theme: t }),
 
-      /* v1 shell is online-only against Fly. The toggle is already here
-         so the setting survives when the local backend lands in Phase 2. */
+      /* Online toggles whether Ask reaches the live model. Content sync
+         runs regardless, as long as there's a reachable backend; a user
+         who is fully offline simply won't get new chunks until they are. */
       mode: "online",
       setMode: (m) => set({ mode: m }),
+
+      autoSyncOnStartup: true,
+      setAutoSyncOnStartup: (autoSyncOnStartup) => set({ autoSyncOnStartup }),
 
       commandOpen: false,
       setCommandOpen: (commandOpen) => set({ commandOpen }),
 
       sidebarCollapsed: false,
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+
+      syncProgress: { phase: "idle" },
+      setSyncProgress: (syncProgress) => set({ syncProgress }),
     }),
     {
       name: "precedent-prefs",
@@ -58,6 +74,7 @@ export const useAppStore = create<AppState>()(
         theme: state.theme,
         mode: state.mode,
         sidebarCollapsed: state.sidebarCollapsed,
+        autoSyncOnStartup: state.autoSyncOnStartup,
       }),
     },
   ),

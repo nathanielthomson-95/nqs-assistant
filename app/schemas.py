@@ -179,6 +179,58 @@ class RetrievalDebugResponse(BaseModel):
     floor: float
 
 
+# --- Content sync (Precedent desktop offline mirror) ---
+
+class ContentVersion(BaseModel):
+    """Cheap signal returned by /content/version.
+
+    `latest_at` is the max(documents.created_at) in the store. Clients
+    record it after every successful sync and only pull the manifest if
+    it has advanced.
+    """
+    latest_at: datetime
+    chunk_count: int
+
+
+class ChunkRef(BaseModel):
+    """One row in the content manifest. Carries no body text so the whole
+    manifest stays light; `content_hash` lets the client spot changed
+    chunks without downloading them.
+    """
+    id: int
+    content_hash: str
+    source_ref: str
+    jurisdiction: Jurisdiction | None
+    document_id: int
+
+
+class ContentManifest(BaseModel):
+    chunks: list[ChunkRef]
+    latest_at: datetime
+
+
+class ChunkData(BaseModel):
+    """Full chunk text returned by /content/chunks. Includes the parent
+    document title so the client can render a chunk without a second
+    round trip.
+    """
+    id: int
+    content: str
+    content_hash: str
+    source_ref: str
+    jurisdiction: Jurisdiction | None
+    document_id: int
+    document_title: str
+
+
+class ChunksBulkRequest(BaseModel):
+    ids: list[int] = Field(..., min_length=1, max_length=500)
+
+
+class ChunksBulkResponse(BaseModel):
+    chunks: list[ChunkData]
+
+
 class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
     version: str
