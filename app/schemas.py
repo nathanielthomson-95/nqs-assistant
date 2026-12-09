@@ -5,7 +5,7 @@ text so the UI can expand them without a second round trip. Jurisdiction is
 accepted on each request and filtered against at retrieval time; it is also
 stored on Centre and can be resolved by centre_id.
 """
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Literal
 
@@ -302,3 +302,87 @@ class CentreRead(BaseModel):
     id: int
     name: str
     state: Jurisdiction
+
+
+# --- Reflections ---
+
+class ReflectionKind(str, Enum):
+    """individual : an educator's own reflection
+    team       : reached with colleagues (team meeting, programming)
+    critical   : the ACECQA Exceeding theme; interrogates assumptions"""
+    INDIVIDUAL = "individual"
+    TEAM = "team"
+    CRITICAL = "critical"
+
+
+class ReflectionAttachmentKind(str, Enum):
+    """photo : an image (child's work, provocation, environment)
+    note   : a free-text note added as attachment rather than body
+    link   : a URL (framework guide, article, document)
+    file   : a document the educator uploaded"""
+    PHOTO = "photo"
+    NOTE = "note"
+    LINK = "link"
+    FILE = "file"
+
+
+class ReflectionAttachment(BaseModel):
+    kind: ReflectionAttachmentKind
+    url: str | None = None
+    caption: str | None = None
+
+
+class ReflectionBase(BaseModel):
+    """Fields shared across create and read. Framework tag lists carry
+    the string ids defined in app.services.frameworks (e.g. "1.3.2" for
+    an NQS element; "3" for an EYLF outcome). Tag ids are strings to
+    match what the client renders as chips."""
+    title: str | None = Field(default=None, max_length=300)
+    body: str = Field(min_length=1)
+    kind: ReflectionKind = ReflectionKind.INDIVIDUAL
+    nqs_quality_areas: list[str] = []
+    nqs_elements: list[str] = []
+    eylf_outcomes: list[str] = []
+    mtop_outcomes: list[str] = []
+    veyldf_outcomes: list[str] = []
+    tags: list[str] = []
+    attachments: list[ReflectionAttachment] = []
+    jurisdiction: Jurisdiction | None = None
+    centre_id: int | None = None
+    author: str = Field(min_length=1, max_length=200)
+    reflected_on: date | None = None
+    mood: str | None = Field(default=None, max_length=40)
+    is_private: bool = True
+
+
+class ReflectionCreate(ReflectionBase):
+    pass
+
+
+class ReflectionUpdate(BaseModel):
+    """Partial update. Any field left unset is untouched; lists set to []
+    clear the field."""
+    title: str | None = Field(default=None, max_length=300)
+    body: str | None = Field(default=None, min_length=1)
+    kind: ReflectionKind | None = None
+    nqs_quality_areas: list[str] | None = None
+    nqs_elements: list[str] | None = None
+    eylf_outcomes: list[str] | None = None
+    mtop_outcomes: list[str] | None = None
+    veyldf_outcomes: list[str] | None = None
+    tags: list[str] | None = None
+    attachments: list[ReflectionAttachment] | None = None
+    jurisdiction: Jurisdiction | None = None
+    centre_id: int | None = None
+    author: str | None = Field(default=None, min_length=1, max_length=200)
+    reflected_on: date | None = None
+    mood: str | None = Field(default=None, max_length=40)
+    is_private: bool | None = None
+
+
+class ReflectionRead(ReflectionBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    updated_at: datetime

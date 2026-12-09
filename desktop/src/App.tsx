@@ -2,13 +2,17 @@ import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom"
 import { AppLayout } from "./layouts/AppLayout";
 import { AskPage } from "./pages/Ask";
 import { RatioPage } from "./pages/Ratio";
+import { ReflectionsPage } from "./pages/Reflections";
+import { ReflectionNewPage } from "./pages/ReflectionNew";
+import { ReflectionDetailPage } from "./pages/ReflectionDetail";
 import { SettingsPage } from "./pages/Settings";
 
 /**
  * Router.
  *
- * Deliberately flat. Three pages in v1; placeholders for the rest live
- * as "coming soon" rows in the sidebar.
+ * Reflections has three nested pages (list, new, detail) so the router
+ * grows accordingly. Everything else remains flat; placeholders for the
+ * rest live as "coming soon" rows in the sidebar.
  */
 const router = createBrowserRouter([
   {
@@ -16,6 +20,9 @@ const router = createBrowserRouter([
     children: [
       { path: "/", element: <AskPage /> },
       { path: "/ratio", element: <RatioPage /> },
+      { path: "/reflections", element: <ReflectionsPage /> },
+      { path: "/reflections/new", element: <ReflectionNewPage /> },
+      { path: "/reflections/:id", element: <ReflectionDetailPage /> },
       { path: "/settings", element: <SettingsPage /> },
       { path: "*", element: <Navigate to="/" replace /> },
     ],
