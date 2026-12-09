@@ -1,18 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "../lib/api";
-import { JURISDICTIONS, type Jurisdiction, type RatioResponse } from "../lib/types";
+import {
+  JURISDICTIONS,
+  type Jurisdiction,
+  type RatioMode,
+  type RatioResponse,
+} from "../lib/types";
 import { useAppStore } from "../lib/store";
 
 /**
  * Ratio calculator. Pure calculation, no model call. A director on the
  * floor can get an answer in two taps rather than waiting on a sentence.
  *
- * We debounce the input and re-fetch on change: the backend is fast
- * (<5 ms) and the room composition is the whole point of the screen.
+ * Two modes under Regulation 123:
+ * - Per-room (default, safe): each age band standalone, ceiled then
+ *   summed. Matches dedicated age-grouped rooms.
+ * - Service-wide: fractional educators summed, ceiled once. Only safe
+ *   for genuine mixed-age settings (Reg 123(2)).
  */
 export function RatioPage() {
   const { jurisdiction: storedJur } = useAppStore();
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>(storedJur ?? "NSW");
+  const [mode, setMode] = useState<RatioMode>("per_room");
   const [under24, setUnder24] = useState(4);
   const [toddler, setToddler] = useState(0);
   const [preschool, setPreschool] = useState(0);
@@ -24,7 +33,8 @@ export function RatioPage() {
     over_24_under_36_months: toddler,
     over_36_months_preschool_and_under: preschool,
     jurisdiction,
-  }), [under24, toddler, preschool, jurisdiction]);
+    mode,
+  }), [under24, toddler, preschool, jurisdiction, mode]);
 
   useEffect(() => {
     const t = setTimeout(async () => {
@@ -38,6 +48,8 @@ export function RatioPage() {
     return () => clearTimeout(t);
   }, [payload]);
 
+  const alternateLabel = mode === "per_room" ? "service-wide" : "per-room";
+
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
       <header className="space-y-1">
@@ -49,6 +61,21 @@ export function RatioPage() {
           variations that apply in your jurisdiction.
         </p>
       </header>
+
+      <div>
+        <div className="text-xs uppercase tracking-wide text-ink-500 dark:text-ink-400 mb-2">
+          Calculation
+        </div>
+        <div className="inline-flex rounded-lg border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 p-1">
+          <ModeOption active={mode === "per_room"} onClick={() => setMode("per_room")} label="Per room" />
+          <ModeOption active={mode === "service_wide"} onClick={() => setMode("service_wide")} label="Service-wide" />
+        </div>
+        <p className="mt-2 text-xs text-ink-500 dark:text-ink-400 max-w-xl">
+          {mode === "per_room"
+            ? "Each age band ceiled to a whole educator, then summed. Safer for services that staff rooms by age, because 0.4 of an educator cannot physically share two rooms."
+            : "Fractional educators summed across bands then ceiled once. Permitted under Regulation 123(2) for genuine mixed-age settings where supervision is maintained at all times."}
+        </p>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-[1fr_auto] items-end">
         <label className="flex flex-col gap-1">
@@ -79,13 +106,25 @@ export function RatioPage() {
 
       {result && (
         <section className="space-y-4 p-5 rounded-lg bg-ink-100 dark:bg-ink-800/50 border border-ink-200 dark:border-ink-700">
-          <div>
-            <div className="text-xs uppercase tracking-wide text-ink-500 dark:text-ink-400">
-              Minimum educators required
+          <div className="flex items-start justify-between gap-6 flex-wrap">
+            <div>
+              <div className="text-xs uppercase tracking-wide text-ink-500 dark:text-ink-400">
+                Minimum educators required
+              </div>
+              <div className="font-serif text-5xl sm:text-6xl text-ink-900 dark:text-ink-50 mt-1 tabular-nums">
+                {result.educators_required}
+              </div>
             </div>
-            <div className="font-serif text-5xl sm:text-6xl text-ink-900 dark:text-ink-50 mt-1">
-              {result.educators_required}
-            </div>
+            {result.alternate_mode_educators_required !== result.educators_required && (
+              <div className="text-right">
+                <div className="text-xs uppercase tracking-wide text-ink-500 dark:text-ink-400">
+                  In {alternateLabel} mode
+                </div>
+                <div className="font-serif text-3xl text-ink-500 dark:text-ink-400 mt-1 tabular-nums">
+                  {result.alternate_mode_educators_required}
+                </div>
+              </div>
+            )}
           </div>
 
           {result.breakdown.length > 0 && (
@@ -95,7 +134,9 @@ export function RatioPage() {
                   <th className="text-left font-normal pb-1">Band</th>
                   <th className="text-right font-normal pb-1">Children</th>
                   <th className="text-right font-normal pb-1">Ratio</th>
-                  <th className="text-right font-normal pb-1">Needed</th>
+                  <th className="text-right font-normal pb-1">
+                    {mode === "per_room" ? "Ceiled" : "Exact"}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -107,7 +148,11 @@ export function RatioPage() {
                     </td>
                     <td className="py-2 text-right tabular-nums">{row.children}</td>
                     <td className="py-2 text-right tabular-nums">{row.ratio}</td>
-                    <td className="py-2 text-right tabular-nums">{row.educators_required.toFixed(2)}</td>
+                    <td className="py-2 text-right tabular-nums">
+                      {mode === "per_room"
+                        ? Math.ceil(row.educators_required).toFixed(0)
+                        : row.educators_required.toFixed(2)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -122,6 +167,26 @@ export function RatioPage() {
         </section>
       )}
     </div>
+  );
+}
+
+function ModeOption({ active, onClick, label }: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`px-3 py-1.5 text-sm rounded transition-colors ${
+        active
+          ? "bg-ink-800 dark:bg-ink-100 text-ink-50 dark:text-ink-900"
+          : "text-ink-600 dark:text-ink-400 hover:bg-ink-100 dark:hover:bg-ink-800"
+      }`}
+    >
+      {label}
+    </button>
   );
 }
 

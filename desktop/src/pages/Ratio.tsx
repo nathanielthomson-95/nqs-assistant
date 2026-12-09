@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, Home, Building2 } from "lucide-react";
 import { api, ApiError } from "../lib/api";
 import {
   JURISDICTIONS,
   type Jurisdiction,
+  type RatioMode,
   type RatioResponse,
 } from "../lib/types";
 import { useAppStore } from "../lib/store";
@@ -15,16 +16,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
+import { cn } from "../lib/utils";
 
 /**
  * Ratio calculator. Pure calculation, no model call.
  *
- * Big result number in a clean card, number steppers for each age band,
- * breakdown table showing per-band maths with the regulation cited.
+ * Two modes under Regulation 123:
+ * - Per-room (default, safe): each age band standalone, ceiled, summed.
+ *   Matches how most centres physically staff rooms.
+ * - Service-wide: shared educators across bands, ceiled once. Only safe
+ *   for genuine mixed-age settings (Reg 123(2)).
  */
 export function RatioPage() {
   const { jurisdiction: storedJur } = useAppStore();
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>(storedJur ?? "NSW");
+  const [mode, setMode] = useState<RatioMode>("per_room");
   const [under24, setUnder24] = useState(4);
   const [toddler, setToddler] = useState(0);
   const [preschool, setPreschool] = useState(0);
@@ -37,8 +43,9 @@ export function RatioPage() {
       over_24_under_36_months: toddler,
       over_36_months_preschool_and_under: preschool,
       jurisdiction,
+      mode,
     }),
-    [under24, toddler, preschool, jurisdiction],
+    [under24, toddler, preschool, jurisdiction, mode],
   );
 
   useEffect(() => {
@@ -53,6 +60,8 @@ export function RatioPage() {
     return () => clearTimeout(t);
   }, [payload]);
 
+  const alternateMode: RatioMode = mode === "per_room" ? "service_wide" : "per_room";
+
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-8 space-y-6">
       <div>
@@ -63,6 +72,43 @@ export function RatioPage() {
         </p>
       </div>
 
+      {/* Mode toggle */}
+      <div>
+        <div className="mb-2 text-[11px] uppercase tracking-wider text-muted-foreground">
+          Calculation
+        </div>
+        <div className="inline-flex rounded-md border border-border bg-card p-1">
+          <ModeOption
+            active={mode === "per_room"}
+            onClick={() => setMode("per_room")}
+            icon={Home}
+            label="Per room"
+          />
+          <ModeOption
+            active={mode === "service_wide"}
+            onClick={() => setMode("service_wide")}
+            icon={Building2}
+            label="Service-wide"
+          />
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground max-w-xl">
+          {mode === "per_room" ? (
+            <>
+              Each age band ceiled to a whole educator, then summed. Safer for
+              services that staff rooms by age, because 0.4 of an educator cannot
+              physically share two rooms.
+            </>
+          ) : (
+            <>
+              Fractional educators summed across bands then ceiled once.
+              Permitted under Regulation 123(2) for genuine mixed-age settings
+              where supervision is maintained at all times.
+            </>
+          )}
+        </p>
+      </div>
+
+      {/* Jurisdiction */}
       <div className="flex items-end gap-4">
         <label className="flex flex-col gap-1 w-56">
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -86,6 +132,7 @@ export function RatioPage() {
         </label>
       </div>
 
+      {/* Counters */}
       <div className="grid gap-3 sm:grid-cols-3">
         <Counter
           label="Birth to under 24 months"
@@ -112,13 +159,25 @@ export function RatioPage() {
 
       {result && (
         <section className="rounded-lg border border-border bg-card p-6 space-y-5">
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              Minimum educators required
+          <div className="flex items-start justify-between gap-6">
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                Minimum educators required
+              </div>
+              <div className="mt-1 font-serif text-6xl text-foreground tabular-nums">
+                {result.educators_required}
+              </div>
             </div>
-            <div className="mt-1 font-serif text-6xl text-foreground tabular-nums">
-              {result.educators_required}
-            </div>
+            {result.alternate_mode_educators_required !== result.educators_required && (
+              <div className="text-right">
+                <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                  In {alternateMode === "per_room" ? "per-room" : "service-wide"} mode
+                </div>
+                <div className="mt-1 font-serif text-3xl text-muted-foreground tabular-nums">
+                  {result.alternate_mode_educators_required}
+                </div>
+              </div>
+            )}
           </div>
 
           {result.breakdown.length > 0 && (
@@ -128,7 +187,9 @@ export function RatioPage() {
                   <th className="pb-1 text-left font-normal">Band</th>
                   <th className="pb-1 text-right font-normal">Children</th>
                   <th className="pb-1 text-right font-normal">Ratio</th>
-                  <th className="pb-1 text-right font-normal">Needed</th>
+                  <th className="pb-1 text-right font-normal">
+                    {mode === "per_room" ? "Ceiled" : "Exact"}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -141,7 +202,9 @@ export function RatioPage() {
                     <td className="py-2 text-right tabular-nums">{row.children}</td>
                     <td className="py-2 text-right tabular-nums">{row.ratio}</td>
                     <td className="py-2 text-right tabular-nums">
-                      {row.educators_required.toFixed(2)}
+                      {mode === "per_room"
+                        ? Math.ceil(row.educators_required).toFixed(0)
+                        : row.educators_required.toFixed(2)}
                     </td>
                   </tr>
                 ))}
@@ -159,6 +222,34 @@ export function RatioPage() {
         </section>
       )}
     </div>
+  );
+}
+
+function ModeOption({
+  active,
+  onClick,
+  icon: Icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm transition-colors",
+        active
+          ? "bg-primary text-primary-foreground"
+          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+      )}
+    >
+      <Icon className="h-3.5 w-3.5" />
+      {label}
+    </button>
   );
 }
 
