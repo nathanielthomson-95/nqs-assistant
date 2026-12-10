@@ -1,6 +1,6 @@
 # Precedent roadmap
 
-Last updated: 2026-12-10 (Precedent desktop v0.2.2 shipped, QIP module Session 1 complete).
+Last updated: 2026-12-10 (Precedent desktop v0.2.4 shipped: QIP Sessions 1 and 2a complete, pattern-surfacing assist live with author scoping fix).
 
 ## How this document works
 
@@ -30,13 +30,13 @@ The single biggest unknown right now is whether real educators find any of this 
 
 **Why first.** Every week you build before this is a week of design debt accumulating against what you imagine educators want versus what they actually need. The feedback intake also means feedback is captured against the specific module someone was looking at when they clicked it.
 
-### 2. QIP Session 2 — Build
+### 2. QIP Session 2b — Build
 
-Finishes the story educators would expect to see on first use. Right now the QIP module is competent but silent; Session 2 makes it earn its keep.
+Session 2a (pattern-surfacing assist) shipped on 2026-12-10. The remaining V2 QIP pieces:
 
-- **Pattern-surfacing assist** — reads your existing reflections, suggests candidate QIP goals with reasons ("You've written four reflections about outdoor risk-taking in the last month. Consider a QA3 improvement goal around physical environment risk-benefit.") Draft only; never writes the goal
 - **Framework-tag auto-inherit** — when you link a reflection as evidence on a QIP goal, its NQS/EYLF tags propagate to the goal (with a review step)
 - **First-time wizard** — services starting their QIP from zero get a short guided path: pick one strength per QA and one improvement priority. Ends with a near-complete QIP they then refine
+- **Prompt tuning for the assist** — based on real feedback from running scans against genuine reflections. May include tightening the "no generic language" rule, adjusting min-citation threshold, or reshaping how reasons are surfaced
 
 ### 3. Observations — Build
 
@@ -82,6 +82,22 @@ V3 (team coordination) depends on this. Current Precedent assumes one user. To m
 - User accounts with roles (educator, educational leader, director, approved provider)
 - Multi-user data model (reflections owned by educators, QIP owned by the centre, visibility rules)
 - Session management on the Tauri side and the backend
+
+**Reflection scoping when auth lands (design call made 2026-12-10)**
+
+A QIP is a centre-wide document, so the suggest scan should not be "your reflections only". The shape to build:
+
+- The signed-in user's own reflections are always in scope
+- Plus any reflections from other educators at the same centre that were marked non-private (the `is_private` flag on Reflection already carries this; default true)
+- An Educator running the scan sees their own + shared team reflections
+- A Director or Educational Leader running the scan sees their own + all shared team reflections across the centre
+- Private reflections never appear in anyone else's scan
+
+**Three implications to handle at the auth migration**
+
+1. The Reflection model needs a real `centre_id` FK resolved from the signed-in user's membership, not the free-text field we have today
+2. Data consolidation: existing free-text `author` values (including typo variants like "Nathan T." vs "Nathan") need mapping to user IDs during migration
+3. The `qip_dismissed_suggestions` table should rekey on user_id, not the author string, so one educator's dismissals don't silence another's. The schema already snapshots fingerprint, title, QA and cited IDs so remap is clean
 
 Non-trivial. One good weekend plus follow-up rather than a session.
 
