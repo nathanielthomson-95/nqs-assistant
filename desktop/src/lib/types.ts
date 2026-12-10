@@ -186,6 +186,8 @@ export interface Reflection {
   is_private: boolean;
   created_at: string;
   updated_at: string;
+  /** When this reflection was promoted from an observation, the source id. */
+  promoted_from_observation_id: number | null;
 }
 
 export interface ReflectionCreate {
@@ -209,6 +211,42 @@ export interface ReflectionCreate {
 }
 
 export type ReflectionUpdate = Partial<ReflectionCreate>;
+
+// --- Observations ---
+
+/** Raw-capture observations. Lightweight by design - no framework tags,
+ * no analysis. Educators promote them to reflections when ready to think
+ * them through. The observation is not consumed on promotion; it stays
+ * as the raw record and the reflection carries a back-reference. */
+export interface Observation {
+  id: number;
+  body: string;
+  observed_on: string;
+  author: string;
+  children: string[];
+  duration_minutes: number | null;
+  setting: string | null;
+  centre_id: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ObservationCreate {
+  body: string;
+  observed_on?: string | null;
+  author: string;
+  children?: string[];
+  duration_minutes?: number | null;
+  setting?: string | null;
+  centre_id?: number | null;
+}
+
+export type ObservationUpdate = Partial<ObservationCreate>;
+
+export interface ObservationPromoteRequest {
+  title?: string | null;
+  kind?: ReflectionKind;
+}
 
 // Framework lookup payload from /frameworks
 

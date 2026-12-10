@@ -9,6 +9,9 @@ import { QipPage } from "./pages/Qip";
 import { QipNewPage } from "./pages/QipNew";
 import { QipDetailPage } from "./pages/QipDetail";
 import { QipWizardPage } from "./pages/QipWizard";
+import { ObservationsPage } from "./pages/Observations";
+import { ObservationNewPage } from "./pages/ObservationNew";
+import { ObservationDetailPage } from "./pages/ObservationDetail";
 import { SettingsPage } from "./pages/Settings";
 
 /**
@@ -27,6 +30,9 @@ const router = createBrowserRouter([
       { path: "/reflections", element: <ReflectionsPage /> },
       { path: "/reflections/new", element: <ReflectionNewPage /> },
       { path: "/reflections/:id", element: <ReflectionDetailPage /> },
+      { path: "/observations", element: <ObservationsPage /> },
+      { path: "/observations/new", element: <ObservationNewPage /> },
+      { path: "/observations/:id", element: <ObservationDetailPage /> },
       { path: "/qip", element: <QipPage /> },
       { path: "/qip/wizard", element: <QipWizardPage /> },
       { path: "/qip/new", element: <QipNewPage /> },

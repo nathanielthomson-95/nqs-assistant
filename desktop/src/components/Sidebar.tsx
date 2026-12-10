@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import {
   MessageSquareText,
   Calculator,
+  Eye,
   NotebookPen,
   ListChecks,
   FileText,
@@ -41,6 +42,7 @@ interface NavItem {
 const PRIMARY_ITEMS: NavItem[] = [
   { to: "/", label: "Ask", icon: MessageSquareText, shortcut: "A" },
   { to: "/ratio", label: "Ratio", icon: Calculator, shortcut: "R" },
+  { to: "/observations", label: "Observations", icon: Eye, shortcut: "O" },
   { to: "/reflections", label: "Reflections", icon: NotebookPen, shortcut: "J" },
 ];
 

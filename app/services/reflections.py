@@ -79,6 +79,7 @@ def to_read(row: Reflection) -> ReflectionRead:
         is_private=row.is_private,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        promoted_from_observation_id=row.promoted_from_observation_id,
     )
 
 

@@ -388,6 +388,54 @@ class ReflectionRead(ReflectionBase):
     id: int
     created_at: datetime
     updated_at: datetime
+    promoted_from_observation_id: int | None = None
+
+
+# --- Observations ---
+
+class ObservationBase(BaseModel):
+    """Raw capture of what an educator saw. No framework tags; analysis
+    happens at the reflection layer, not here. duration_minutes and setting
+    are optional context the educator can skip."""
+    body: str = Field(min_length=1)
+    observed_on: date | None = None
+    author: str = Field(min_length=1, max_length=200)
+    children: list[str] = []
+    duration_minutes: int | None = Field(default=None, ge=0, le=720)
+    setting: str | None = Field(default=None, max_length=200)
+    centre_id: int | None = None
+
+
+class ObservationCreate(ObservationBase):
+    pass
+
+
+class ObservationUpdate(BaseModel):
+    """Partial update. Any unset field is untouched."""
+    body: str | None = Field(default=None, min_length=1)
+    observed_on: date | None = None
+    author: str | None = Field(default=None, min_length=1, max_length=200)
+    children: list[str] | None = None
+    duration_minutes: int | None = Field(default=None, ge=0, le=720)
+    setting: str | None = Field(default=None, max_length=200)
+    centre_id: int | None = None
+
+
+class ObservationRead(ObservationBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ObservationPromoteRequest(BaseModel):
+    """Optional overrides when promoting an observation to a reflection.
+    If title is unset, the reflection opens with no title (educator adds
+    one as they write). kind defaults to 'individual'; the educator can
+    change it from the reflection edit flow."""
+    title: str | None = Field(default=None, max_length=300)
+    kind: ReflectionKind = ReflectionKind.INDIVIDUAL
 
 
 # --- QIP ---

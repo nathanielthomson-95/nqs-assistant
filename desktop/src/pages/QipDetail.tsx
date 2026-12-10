@@ -10,6 +10,8 @@ import {
   type QipProgressNote,
   type QipEvidence,
   type QipEvidenceKind,
+  type Reflection,
+  type ReflectionAttachment,
 } from "../lib/types";
 import { useAppStore } from "../lib/store";
 import { Button } from "../components/ui/button";
@@ -43,6 +45,10 @@ export function QipDetailPage() {
   const [editValues, setEditValues] = useState<QipFormValues | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Reflections cited as evidence, fetched in parallel after the goal loads.
+  // Keyed by reflection id so the Evidence rendering can look up a reflection's
+  // attachments and show them inline without a fresh round-trip per row.
+  const [citedReflections, setCitedReflections] = useState<Record<number, Reflection>>({});
 
   useEffect(() => {
     if (!id) return;
@@ -58,6 +64,42 @@ export function QipDetailPage() {
       }
     })();
   }, [id]);
+
+  // Fetch cited reflections for attachment pass-through. Fire once per goal,
+  // only the reflection ids we haven't fetched yet. Failures are silent per
+  // reflection so one missing reflection doesn't blank the attachments on
+  // the others.
+  useEffect(() => {
+    if (!goal) return;
+    const wanted = new Set<number>();
+    for (const ev of goal.evidence) {
+      if (ev.kind === "reflection" && typeof ev.reflection_id === "number") {
+        if (!(ev.reflection_id in citedReflections)) {
+          wanted.add(ev.reflection_id);
+        }
+      }
+    }
+    if (wanted.size === 0) return;
+    (async () => {
+      const results = await Promise.all(
+        [...wanted].map(async (rid) => {
+          try {
+            const r = await api.getReflection(rid);
+            return [rid, r] as const;
+          } catch {
+            return [rid, null] as const;
+          }
+        }),
+      );
+      setCitedReflections((prev) => {
+        const next = { ...prev };
+        for (const [rid, r] of results) {
+          if (r) next[rid] = r;
+        }
+        return next;
+      });
+    })();
+  }, [goal, citedReflections]);
 
   const beginEdit = () => {
     if (!goal) return;
@@ -239,6 +281,7 @@ export function QipDetailPage() {
       ) : (
         <ReadView
           goal={goal}
+          citedReflections={citedReflections}
           onAddProgressNote={addProgressNote}
           onAddEvidence={addEvidence}
           onRemoveProgressNote={removeProgressNote}
@@ -269,12 +312,14 @@ export function QipDetailPage() {
 
 function ReadView({
   goal,
+  citedReflections,
   onAddProgressNote,
   onAddEvidence,
   onRemoveProgressNote,
   onRemoveEvidence,
 }: {
   goal: QipGoal;
+  citedReflections: Record<number, Reflection>;
   onAddProgressNote: (text: string) => Promise<void>;
   onAddEvidence: (ev: QipEvidence) => Promise<void>;
   onRemoveProgressNote: (idx: number) => Promise<void>;
@@ -343,6 +388,7 @@ function ReadView({
 
       <EvidenceSection
         items={goal.evidence}
+        citedReflections={citedReflections}
         onAdd={onAddEvidence}
         onRemove={onRemoveEvidence}
       />
@@ -470,10 +516,12 @@ const EVIDENCE_ICONS: Record<QipEvidenceKind, typeof FileText> = {
 
 function EvidenceSection({
   items,
+  citedReflections,
   onAdd,
   onRemove,
 }: {
   items: QipEvidence[];
+  citedReflections: Record<number, Reflection>;
   onAdd: (ev: QipEvidence) => Promise<void>;
   onRemove: (idx: number) => Promise<void>;
 }) {
@@ -581,6 +629,11 @@ function EvidenceSection({
                       "{ev.note}"
                     </div>
                   )}
+                  {isLinkedReflection && ev.reflection_id != null && (
+                    <ReflectionAttachmentsInline
+                      reflection={citedReflections[ev.reflection_id]}
+                    />
+                  )}
                 </div>
                 <button
                   type="button"
@@ -682,5 +735,104 @@ function EvidenceSection({
         </Button>
       )}
     </section>
+  );
+}
+
+/** Inline render of a cited reflection's attachments inside its evidence row.
+ *
+ * Silent until the parent has fetched the reflection (fire-and-forget on
+ * load). If the fetch hasn't landed yet, or the reflection has no
+ * attachments, renders nothing so the evidence row stays compact.
+ *
+ * Attachment kinds: photo (<img> if url, else caption), note (plain text),
+ * link (clickable), file (filename/caption, no retrieval). Photo URLs that
+ * are data: or http(s): render as images; other paths fall back to a caption
+ * line because the webview cannot fetch local filesystem paths. */
+function ReflectionAttachmentsInline({
+  reflection,
+}: {
+  reflection: Reflection | undefined;
+}) {
+  if (!reflection) return null;
+  const atts = reflection.attachments ?? [];
+  if (atts.length === 0) return null;
+
+  return (
+    <div className="mt-3 pt-3 border-t border-border/60 space-y-2">
+      <div className="text-xs uppercase tracking-wide text-muted-foreground">
+        Attachments from this reflection
+      </div>
+      <ul className="space-y-1.5">
+        {atts.map((a, i) => (
+          <li key={i}>
+            <AttachmentRow attachment={a} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function AttachmentRow({ attachment: a }: { attachment: ReflectionAttachment }) {
+  const label = a.caption || "(no caption)";
+  if (a.kind === "photo") {
+    const url = a.url ?? "";
+    const canRender = /^(https?:|data:)/.test(url);
+    return (
+      <div className="flex items-start gap-2 text-sm">
+        {canRender ? (
+          <img
+            src={url}
+            alt={label}
+            className="h-20 w-20 object-cover rounded border border-border shrink-0"
+          />
+        ) : (
+          <div className="h-8 w-8 rounded bg-accent/40 flex items-center justify-center shrink-0 text-xs text-muted-foreground">
+            IMG
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="text-foreground">{label}</div>
+          {!canRender && url && (
+            <div className="text-xs text-muted-foreground mt-0.5 truncate">{url}</div>
+          )}
+        </div>
+      </div>
+    );
+  }
+  if (a.kind === "link" && a.url) {
+    return (
+      <div className="flex items-start gap-2 text-sm">
+        <Link2 className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+        <a
+          href={a.url}
+          target="_blank"
+          rel="noreferrer"
+          className="text-foreground hover:underline min-w-0 truncate"
+        >
+          {label}
+        </a>
+      </div>
+    );
+  }
+  if (a.kind === "file") {
+    return (
+      <div className="flex items-start gap-2 text-sm">
+        <FileText className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <div className="text-foreground">{label}</div>
+          {a.url && (
+            <div className="text-xs text-muted-foreground mt-0.5 truncate">{a.url}</div>
+          )}
+        </div>
+      </div>
+    );
+  }
+  // note
+  return (
+    <div className="flex items-start gap-2 text-sm">
+      <MessageSquare className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+      <div className="text-foreground min-w-0 flex-1">{label}</div>
+    </div>
   );
 }

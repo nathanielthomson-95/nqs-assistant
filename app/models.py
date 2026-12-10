@@ -118,6 +118,37 @@ class Reflection(Base):
     updated_at: Mapped[datetime] = mapped_column(
         default=datetime.utcnow, onupdate=datetime.utcnow
     )
+    # Set when this reflection was created by promoting an observation.
+    # Back-reference to the raw observation so a reader can see "this
+    # processed thinking came from that raw record".
+    promoted_from_observation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("observations.id"), index=True, default=None
+    )
+
+
+class Observation(Base):
+    """A raw-capture observation: what the educator saw during the day.
+
+    Lightweight by design. No framework tags, no analysis. Structure for
+    analysis lives on Reflection; promote an observation to a reflection
+    when you're ready to think it through.
+    """
+    __tablename__ = "observations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    body: Mapped[str]
+    observed_on: Mapped[date] = mapped_column(index=True)
+    author: Mapped[str] = mapped_column(index=True)
+    children_json: Mapped[str] = mapped_column(default="[]")
+    duration_minutes: Mapped[int | None] = mapped_column(default=None)
+    setting: Mapped[str | None] = mapped_column(default=None)
+    centre_id: Mapped[int | None] = mapped_column(
+        ForeignKey("centres.id"), index=True, default=None
+    )
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        default=datetime.utcnow, onupdate=datetime.utcnow
+    )
 
 
 class QipGoal(Base):

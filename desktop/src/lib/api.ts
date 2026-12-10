@@ -24,6 +24,10 @@ import type {
   ReflectionCreate,
   ReflectionKind,
   ReflectionUpdate,
+  Observation,
+  ObservationCreate,
+  ObservationPromoteRequest,
+  ObservationUpdate,
   QipDismissSuggestion,
   QipGoal,
   QipGoalCreate,
@@ -177,6 +181,41 @@ export const api = {
     }),
   dismissQipSuggestion: (payload: QipDismissSuggestion) =>
     request<void>("/qip/suggestions/dismiss", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // --- Observations ---
+  listObservations: (params: {
+    author?: string;
+    centre_id?: number;
+    child?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  } = {}) => {
+    const search = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== "") search.set(k, String(v));
+    }
+    const qs = search.toString();
+    return request<Observation[]>(`/observations${qs ? `?${qs}` : ""}`);
+  },
+  getObservation: (id: number) => request<Observation>(`/observations/${id}`),
+  createObservation: (payload: ObservationCreate) =>
+    request<Observation>("/observations", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateObservation: (id: number, payload: ObservationUpdate) =>
+    request<Observation>(`/observations/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteObservation: (id: number) =>
+    request<void>(`/observations/${id}`, { method: "DELETE" }),
+  promoteObservation: (id: number, payload: ObservationPromoteRequest = {}) =>
+    request<import("./types").Reflection>(`/observations/${id}/promote`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
