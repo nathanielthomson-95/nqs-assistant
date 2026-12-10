@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, Search, Target, Sparkles, CheckCircle2, CircleDashed, ArrowRight, Wand2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { api, ApiError } from "../lib/api";
 import {
@@ -13,6 +13,18 @@ import {
 import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
 import { QipSuggestionsPanel } from "../components/QipSuggestionsPanel";
+import { PageShell } from "../components/PageShell";
+import { EmptyState } from "../components/EmptyState";
+import {
+  AchievedIcon,
+  AddIcon,
+  ImprovementIcon,
+  ProposedIcon,
+  QipIcon,
+  SearchIcon,
+  StrengthIcon,
+  WizardIcon,
+} from "../lib/icons";
 
 /**
  * QIP list. The headline is grouped by Quality Area because that's how
@@ -68,37 +80,31 @@ export function QipPage() {
   })).filter((bucket) => bucket.goals.length > 0);
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-6 py-8">
-      <header className="flex items-start justify-between gap-4 mb-6">
-        <div>
-          <h1 className="font-serif text-2xl text-foreground">Quality Improvement Plan</h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-            Celebrate your strengths and plan your improvements, one entry
-            per goal. Grouped by Quality Area, the way an A&R assessor reads it.
-            You don't need a goal in every QA, and you can add fields as you go.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
+    <PageShell
+      title="Quality Improvement Plan"
+      subtitle="Celebrate your strengths and plan your improvements, one entry per goal. Grouped by Quality Area, the way an A&R assessor reads it."
+      actions={
+        <>
           <Link to="/qip/wizard">
             <Button variant="ghost" className="gap-2">
-              <Wand2 className="h-4 w-4" />
+              <WizardIcon className="h-4 w-4" />
               Open wizard
             </Button>
           </Link>
           <Link to="/qip/new">
             <Button className="gap-2">
-              <Plus className="h-4 w-4" />
+              <AddIcon className="h-4 w-4" />
               New entry
             </Button>
           </Link>
-        </div>
-      </header>
-
+        </>
+      }
+    >
       <QipSuggestionsPanel />
 
-      <div className="flex flex-wrap items-center gap-2 mb-5">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
         <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <SearchIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search by title or body..."
             value={query}
@@ -136,18 +142,46 @@ export function QipPage() {
       {loading && goals.length === 0 ? (
         <div className="p-8 text-center text-sm text-muted-foreground">Loading...</div>
       ) : goals.length === 0 ? (
-        <EmptyState hasFilters={kindFilter !== "all" || statusFilter !== "all" || query.length > 0} />
+        (kindFilter !== "all" || statusFilter !== "all" || query.length > 0) ? (
+          <EmptyState
+            icon={QipIcon}
+            title="Nothing matches those filters"
+            message="Try clearing the filters or the search term."
+          />
+        ) : (
+          <EmptyState
+            icon={QipIcon}
+            title="No QIP entries yet"
+            message="An entry can be a strength you want to celebrate or an area you're working on. Start with just a title and QA, or run the wizard for a guided path."
+            action={
+              <div className="flex items-center justify-center gap-2">
+                <Link to="/qip/wizard">
+                  <Button variant="ghost" className="gap-2">
+                    <WizardIcon className="h-4 w-4" />
+                    Run the wizard
+                  </Button>
+                </Link>
+                <Link to="/qip/new">
+                  <Button className="gap-2">
+                    <AddIcon className="h-4 w-4" />
+                    Add your first entry
+                  </Button>
+                </Link>
+              </div>
+            }
+          />
+        )
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {grouped.map(({ qa, goals: bucket }) => (
             <section key={qa.id}>
-              <h2 className="font-serif text-lg text-foreground mb-1">
+              <h2 className="font-serif text-lg text-foreground mb-0.5">
                 QA{qa.id} &middot; {qa.label}
               </h2>
               <div className="text-xs text-muted-foreground mb-2">
                 {bucket.length} {bucket.length === 1 ? "entry" : "entries"}
               </div>
-              <ul className="space-y-2">
+              <ul className="space-y-1.5">
                 {bucket.map((g) => (
                   <li key={g.id}>
                     <GoalRow goal={g} />
@@ -158,7 +192,7 @@ export function QipPage() {
           ))}
         </div>
       )}
-    </div>
+    </PageShell>
   );
 }
 
@@ -192,22 +226,22 @@ function SegmentedFilter<T extends string>({
 }
 
 function GoalRow({ goal: g }: { goal: QipGoal }) {
-  const KindIcon = g.kind === "strength" ? Sparkles : Target;
+  const KindIcon = g.kind === "strength" ? StrengthIcon : ImprovementIcon;
   const StatusIcon =
-    g.status === "achieved" ? CheckCircle2 :
-    g.status === "active" ? Target :
+    g.status === "achieved" ? AchievedIcon :
+    g.status === "active" ? QipIcon :
     g.status === "carried_forward" ? ArrowRight :
-    CircleDashed;
+    ProposedIcon;
   const complete = isGoalComplete(g);
 
   return (
     <Link
       to={`/qip/${g.id}`}
-      className="block rounded-lg border border-border p-4 hover:bg-accent/30 transition-colors"
+      className="block rounded-md border border-border p-3 hover:bg-accent/30 transition-colors"
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-0.5">
             <span
               className={`inline-block w-2 h-2 rounded-full shrink-0 ${
                 complete ? "bg-high" : "bg-low"
@@ -227,7 +261,7 @@ function GoalRow({ goal: g }: { goal: QipGoal }) {
               </>
             )}
           </div>
-          <div className="font-medium text-foreground truncate">{g.title}</div>
+          <div className="font-medium text-foreground truncate leading-snug">{g.title}</div>
           {g.goal_statement && (
             <div className="text-xs text-muted-foreground mt-1 line-clamp-2">
               {g.goal_statement}
@@ -252,26 +286,3 @@ function GoalRow({ goal: g }: { goal: QipGoal }) {
   );
 }
 
-function EmptyState({ hasFilters }: { hasFilters: boolean }) {
-  return (
-    <div className="rounded-lg border border-dashed border-border p-10 text-center">
-      <Target className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
-      <div className="font-medium text-foreground">
-        {hasFilters ? "Nothing matches those filters" : "No QIP entries yet"}
-      </div>
-      <div className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
-        {hasFilters
-          ? "Try clearing the filters or the search term."
-          : "An entry can be a strength you want to celebrate or an area you're working on. Start with just a title and QA; you can add the rest as you go."}
-      </div>
-      {!hasFilters && (
-        <Link to="/qip/new">
-          <Button className="mt-4 gap-2">
-            <Plus className="h-4 w-4" />
-            Add your first entry
-          </Button>
-        </Link>
-      )}
-    </div>
-  );
-}

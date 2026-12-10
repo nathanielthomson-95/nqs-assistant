@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Search, Eye, Clock, MapPin, Users } from "lucide-react";
 
 import { api, ApiError } from "../lib/api";
 import type { Observation } from "../lib/types";
 import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
 import { useAppStore } from "../lib/store";
+import { PageShell } from "../components/PageShell";
+import { EmptyState } from "../components/EmptyState";
+import {
+  AddIcon,
+  ChildrenIcon,
+  DurationIcon,
+  ObservationIcon,
+  SearchIcon,
+  SettingIcon,
+} from "../lib/icons";
 
 /**
  * Observations list. Newest first. Filters: free text, child.
@@ -43,28 +52,24 @@ export function ObservationsPage() {
     return () => clearTimeout(t);
   }, [authorName, query, childFilter]);
 
+  const hasFilters = query.length > 0 || childFilter.length > 0;
+
   return (
-    <div className="mx-auto w-full max-w-4xl px-6 py-8">
-      <header className="flex items-start justify-between gap-4 mb-6">
-        <div>
-          <h1 className="font-serif text-2xl text-foreground">Observations</h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-            Quick capture of what you saw during the day. No framework tags,
-            no analysis. When you're ready to think an observation through,
-            promote it to a reflection in one click.
-          </p>
-        </div>
+    <PageShell
+      title="Observations"
+      subtitle="Quick capture of what you saw. Promote to a reflection when you're ready to think it through."
+      actions={
         <Link to="/observations/new">
-          <Button className="gap-2 shrink-0">
-            <Plus className="h-4 w-4" />
+          <Button className="gap-2">
+            <AddIcon className="h-4 w-4" />
             New observation
           </Button>
         </Link>
-      </header>
-
-      <div className="flex flex-wrap items-center gap-2 mb-5">
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2 mb-4">
         <div className="relative flex-1 min-w-48">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <SearchIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search by body or setting..."
             value={query}
@@ -89,9 +94,29 @@ export function ObservationsPage() {
       {loading && items.length === 0 ? (
         <div className="p-8 text-center text-sm text-muted-foreground">Loading...</div>
       ) : items.length === 0 ? (
-        <EmptyState hasFilters={query.length > 0 || childFilter.length > 0} />
+        hasFilters ? (
+          <EmptyState
+            icon={ObservationIcon}
+            title="Nothing matches those filters"
+            message="Try clearing the search term or the child filter."
+          />
+        ) : (
+          <EmptyState
+            icon={ObservationIcon}
+            title="No observations yet"
+            message="Start with a short note on anything you noticed today. You can add children, flesh it out, or promote it to a reflection later."
+            action={
+              <Link to="/observations/new">
+                <Button className="gap-2">
+                  <AddIcon className="h-4 w-4" />
+                  Capture your first observation
+                </Button>
+              </Link>
+            }
+          />
+        )
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-1.5">
           {items.map((o) => (
             <li key={o.id}>
               <ObservationRow observation={o} />
@@ -99,7 +124,7 @@ export function ObservationsPage() {
           ))}
         </ul>
       )}
-    </div>
+    </PageShell>
   );
 }
 
@@ -108,18 +133,18 @@ function ObservationRow({ observation: o }: { observation: Observation }) {
   return (
     <Link
       to={`/observations/${o.id}`}
-      className="block rounded-lg border border-border p-4 hover:bg-accent/30 transition-colors"
+      className="block rounded-md border border-border p-3 hover:bg-accent/30 transition-colors"
     >
-      <div className="flex items-start gap-3">
-        <Eye className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+      <div className="flex items-start gap-2.5">
+        <ObservationIcon className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1 flex-wrap">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-0.5 flex-wrap">
             <span>{o.observed_on}</span>
             {o.setting && (
               <>
                 <span>&middot;</span>
                 <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3 w-3" />
+                  <SettingIcon className="h-3 w-3" />
                   {o.setting}
                 </span>
               </>
@@ -128,7 +153,7 @@ function ObservationRow({ observation: o }: { observation: Observation }) {
               <>
                 <span>&middot;</span>
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
+                  <DurationIcon className="h-3 w-3" />
                   {o.duration_minutes} min
                 </span>
               </>
@@ -137,39 +162,15 @@ function ObservationRow({ observation: o }: { observation: Observation }) {
               <>
                 <span>&middot;</span>
                 <span className="inline-flex items-center gap-1">
-                  <Users className="h-3 w-3" />
+                  <ChildrenIcon className="h-3 w-3" />
                   {o.children.join(", ")}
                 </span>
               </>
             )}
           </div>
-          <div className="text-sm text-foreground whitespace-pre-wrap">{preview}</div>
+          <div className="text-sm text-foreground whitespace-pre-wrap leading-snug">{preview}</div>
         </div>
       </div>
     </Link>
-  );
-}
-
-function EmptyState({ hasFilters }: { hasFilters: boolean }) {
-  return (
-    <div className="rounded-lg border border-dashed border-border p-10 text-center">
-      <Eye className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
-      <div className="font-medium text-foreground">
-        {hasFilters ? "Nothing matches those filters" : "No observations yet"}
-      </div>
-      <div className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
-        {hasFilters
-          ? "Try clearing the filters or the search term."
-          : "Start with a quick note on anything you noticed today. You can flesh it out, link children, or promote it to a reflection later."}
-      </div>
-      {!hasFilters && (
-        <Link to="/observations/new">
-          <Button className="mt-4 gap-2">
-            <Plus className="h-4 w-4" />
-            Capture your first observation
-          </Button>
-        </Link>
-      )}
-    </div>
   );
 }

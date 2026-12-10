@@ -51,6 +51,12 @@ export default {
           DEFAULT: "hsl(var(--gum))",
           foreground: "hsl(var(--gum-foreground))",
         },
+        navy: {
+          DEFAULT: "hsl(var(--navy))",
+          foreground: "hsl(var(--navy-foreground))",
+          muted: "hsl(var(--navy-muted))",
+          accent: "hsl(var(--navy-accent))",
+        },
         high: "hsl(var(--high))",
         medium: "hsl(var(--medium))",
         low: "hsl(var(--low))",
@@ -58,6 +64,8 @@ export default {
           DEFAULT: "hsl(var(--sidebar))",
           foreground: "hsl(var(--sidebar-foreground))",
           border: "hsl(var(--sidebar-border))",
+          "muted-foreground": "hsl(var(--sidebar-muted-foreground))",
+          accent: "hsl(var(--sidebar-accent))",
         },
       },
       fontFamily: {

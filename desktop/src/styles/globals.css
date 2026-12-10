@@ -3,13 +3,16 @@
 @tailwind utilities;
 
 /*
- * Precedent design tokens.
+ * Precedent design tokens (v0.4 visual pass).
  *
- * Linear-inspired professional desktop app. Two neutrals (background +
- * sidebar), one accent (gum, a muted green-ochre), three semantic colours
- * for the compliance confidence bands. Dark theme flips the neutral
- * surfaces and keeps the accent and semantic colours close to their
- * light values so confidence bands stay readable.
+ * Structural colour is navy, matching the brand wordmark. Navy takes the
+ * sidebar (and will take page-header accents); the content area stays in
+ * warm neutrals so long-form reading is comfortable. Gum (olive) stays as
+ * the interactive accent used sparingly. Three semantic colours (high/
+ * medium/low) carry compliance state and the completeness indicator.
+ *
+ * Dark theme shifts the whole app to warm charcoals but keeps navy as the
+ * sidebar colour so brand identity persists across themes.
  */
 
 @layer base {
@@ -49,9 +52,22 @@
     --medium: 32 60% 36%;
     --low: 2 48% 42%;
 
-    --sidebar: 40 20% 94%;
-    --sidebar-foreground: 36 12% 22%;
-    --sidebar-border: 36 10% 86%;
+    /* Navy as structural brand colour. Used by the sidebar and by any
+       surface that should read as "part of Precedent's shell" rather than
+       "part of the content". Deep enough for cream text to sit on it with
+       strong contrast. */
+    --navy: 215 42% 18%;
+    --navy-foreground: 40 30% 95%;
+    --navy-muted: 215 25% 32%;
+    --navy-accent: 215 30% 26%;
+
+    /* Sidebar now uses the navy shell, text sits cream on top, and the
+       border is a lighter navy to separate without a harsh line. */
+    --sidebar: 215 42% 18%;
+    --sidebar-foreground: 40 30% 92%;
+    --sidebar-border: 215 25% 28%;
+    --sidebar-muted-foreground: 215 20% 72%;
+    --sidebar-accent: 215 30% 26%;
 
     --radius: 0.5rem;
   }
@@ -92,9 +108,19 @@
     --medium: 32 60% 55%;
     --low: 2 50% 58%;
 
-    --sidebar: 36 8% 9%;
-    --sidebar-foreground: 40 15% 85%;
-    --sidebar-border: 36 6% 16%;
+    /* Dark theme keeps navy as the sidebar so Precedent reads as Precedent
+       in either theme. Slightly lighter and cooler than the light-mode navy
+       so it separates cleanly from the dark content background. */
+    --navy: 215 35% 22%;
+    --navy-foreground: 40 15% 92%;
+    --navy-muted: 215 20% 40%;
+    --navy-accent: 215 25% 32%;
+
+    --sidebar: 215 35% 22%;
+    --sidebar-foreground: 40 15% 90%;
+    --sidebar-border: 215 20% 32%;
+    --sidebar-muted-foreground: 215 15% 72%;
+    --sidebar-accent: 215 25% 32%;
   }
 }
 
