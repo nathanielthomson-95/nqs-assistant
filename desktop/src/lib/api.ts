@@ -24,6 +24,12 @@ import type {
   ReflectionCreate,
   ReflectionKind,
   ReflectionUpdate,
+  QipGoal,
+  QipGoalCreate,
+  QipGoalUpdate,
+  QipKind,
+  QipQualityArea,
+  QipStatus,
 } from "./types";
 
 const DEFAULT_API_BASE = "https://nqs-api.fly.dev";
@@ -128,6 +134,38 @@ export const api = {
   /** URL for a per-child portfolio PDF. */
   portfolioExportUrl: (child: string) =>
     `${apiBase()}/reflections/export/portfolio?child=${encodeURIComponent(child)}`,
+
+  // --- QIP ---
+  listQipGoals: (params: {
+    quality_area?: QipQualityArea;
+    kind?: QipKind;
+    status?: QipStatus;
+    centre_id?: number;
+    author?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  } = {}) => {
+    const search = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== "") search.set(k, String(v));
+    }
+    const qs = search.toString();
+    return request<QipGoal[]>(`/qip/goals${qs ? `?${qs}` : ""}`);
+  },
+  getQipGoal: (id: number) => request<QipGoal>(`/qip/goals/${id}`),
+  createQipGoal: (payload: QipGoalCreate) =>
+    request<QipGoal>("/qip/goals", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateQipGoal: (id: number, payload: QipGoalUpdate) =>
+    request<QipGoal>(`/qip/goals/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteQipGoal: (id: number) =>
+    request<void>(`/qip/goals/${id}`, { method: "DELETE" }),
 };
 
 // --- Streaming ---

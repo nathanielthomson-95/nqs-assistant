@@ -5,6 +5,9 @@ import { RatioPage } from "./pages/Ratio";
 import { ReflectionsPage } from "./pages/Reflections";
 import { ReflectionNewPage } from "./pages/ReflectionNew";
 import { ReflectionDetailPage } from "./pages/ReflectionDetail";
+import { QipPage } from "./pages/Qip";
+import { QipNewPage } from "./pages/QipNew";
+import { QipDetailPage } from "./pages/QipDetail";
 import { SettingsPage } from "./pages/Settings";
 
 /**
@@ -23,6 +26,9 @@ const router = createBrowserRouter([
       { path: "/reflections", element: <ReflectionsPage /> },
       { path: "/reflections/new", element: <ReflectionNewPage /> },
       { path: "/reflections/:id", element: <ReflectionDetailPage /> },
+      { path: "/qip", element: <QipPage /> },
+      { path: "/qip/new", element: <QipNewPage /> },
+      { path: "/qip/:id", element: <QipDetailPage /> },
       { path: "/settings", element: <SettingsPage /> },
       { path: "*", element: <Navigate to="/" replace /> },
     ],

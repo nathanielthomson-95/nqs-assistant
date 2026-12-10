@@ -118,3 +118,63 @@ class Reflection(Base):
     updated_at: Mapped[datetime] = mapped_column(
         default=datetime.utcnow, onupdate=datetime.utcnow
     )
+
+
+class QipGoal(Base):
+    """One Quality Improvement Plan goal.
+
+    One table carries the full Reg 55 shape so a goal and its context
+    travel together. Four JSON columns (framework tags, exceeding
+    themes, progress notes, evidence) stay on the row rather than being
+    promoted to side tables, because the whole goal is always read as
+    one record and no screen needs to query across goals by nested id.
+    """
+    __tablename__ = "qip_goals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Required at create
+    title: Mapped[str]
+    quality_area: Mapped[str] = mapped_column(index=True)  # "1".."7"
+    kind: Mapped[str] = mapped_column(index=True)  # "strength" | "improvement"
+    status: Mapped[str] = mapped_column(default="proposed", index=True)
+
+    # Reg 55 body
+    current_practice: Mapped[str] = mapped_column(default="")
+    goal_statement: Mapped[str] = mapped_column(default="")
+    strategies: Mapped[str] = mapped_column(default="")
+    success_measure: Mapped[str] = mapped_column(default="")
+
+    # Operational
+    responsibility: Mapped[str | None] = mapped_column(default=None)
+    timeframe_text: Mapped[str | None] = mapped_column(default=None)
+    target_date: Mapped[date | None] = mapped_column(index=True, default=None)
+
+    # Voice
+    family_input: Mapped[str | None] = mapped_column(default=None)
+    child_voice: Mapped[str | None] = mapped_column(default=None)
+
+    # Framework tags (JSON lists of string ids)
+    nqs_elements_json: Mapped[str] = mapped_column(default="[]")
+    eylf_outcomes_json: Mapped[str] = mapped_column(default="[]")
+    mtop_outcomes_json: Mapped[str] = mapped_column(default="[]")
+    veyldf_outcomes_json: Mapped[str] = mapped_column(default="[]")
+
+    # Exceeding themes (JSON list of enum values)
+    exceeding_themes_json: Mapped[str] = mapped_column(default="[]")
+
+    # Progress notes over time: JSON list of {date, note, author}
+    progress_notes_json: Mapped[str] = mapped_column(default="[]")
+
+    # Evidence: JSON list of {kind, reflection_id?, caption?, url?, note?}
+    evidence_json: Mapped[str] = mapped_column(default="[]")
+
+    # Metadata
+    centre_id: Mapped[int | None] = mapped_column(
+        ForeignKey("centres.id"), index=True, default=None
+    )
+    author: Mapped[str] = mapped_column(index=True)
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        default=datetime.utcnow, onupdate=datetime.utcnow
+    )

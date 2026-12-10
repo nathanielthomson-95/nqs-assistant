@@ -6,6 +6,7 @@ import {
   ListChecks,
   FileText,
   ScrollText,
+  Target,
   AlertOctagon,
   BadgeCheck,
   ClipboardCheck,
@@ -44,6 +45,7 @@ const PRIMARY_ITEMS: NavItem[] = [
 ];
 
 const WORKFLOW_ITEMS: NavItem[] = [
+  { to: "/qip", label: "QIP", icon: Target, shortcut: "Q" },
   { to: "/scenarios", label: "Scenarios", icon: ListChecks, comingSoon: true },
   { to: "/policies", label: "Policies", icon: FileText, comingSoon: true },
   { to: "/log", label: "Decision log", icon: ScrollText, comingSoon: true },
