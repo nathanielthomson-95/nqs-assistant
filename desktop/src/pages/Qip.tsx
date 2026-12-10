@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Plus, Search, Target, Sparkles, CheckCircle2, CircleDashed, ArrowRight } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Plus, Search, Target, Sparkles, CheckCircle2, CircleDashed, ArrowRight, Wand2 } from "lucide-react";
 
 import { api, ApiError } from "../lib/api";
 import {
   QIP_QUALITY_AREAS,
+  isGoalComplete,
   type QipGoal,
   type QipKind,
   type QipStatus,
@@ -18,13 +19,28 @@ import { QipSuggestionsPanel } from "../components/QipSuggestionsPanel";
  * ACECQA assessors read it and how directors think about it. Filters
  * stack across kind, status and free text.
  */
+const WIZARD_AUTOREDIRECT_KEY = "precedent.qipWizard.autoredirectDone";
+
 export function QipPage() {
+  const navigate = useNavigate();
   const [goals, setGoals] = useState<QipGoal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [kindFilter, setKindFilter] = useState<QipKind | "all">("all");
   const [statusFilter, setStatusFilter] = useState<QipStatus | "all">("all");
   const [query, setQuery] = useState("");
+
+  // Auto-open the wizard the first time a user with no goals lands here.
+  // Dismissed in session via sessionStorage so they can skip and look
+  // around without being bounced to the wizard again.
+  useEffect(() => {
+    if (loading) return;
+    const alreadyRedirected = sessionStorage.getItem(WIZARD_AUTOREDIRECT_KEY);
+    if (!alreadyRedirected && goals.length === 0 && kindFilter === "all" && statusFilter === "all" && !query) {
+      sessionStorage.setItem(WIZARD_AUTOREDIRECT_KEY, "1");
+      navigate("/qip/wizard", { replace: false });
+    }
+  }, [loading, goals.length, kindFilter, statusFilter, query, navigate]);
 
   useEffect(() => {
     const t = setTimeout(async () => {
@@ -62,12 +78,20 @@ export function QipPage() {
             You don't need a goal in every QA, and you can add fields as you go.
           </p>
         </div>
-        <Link to="/qip/new">
-          <Button className="gap-2 shrink-0">
-            <Plus className="h-4 w-4" />
-            New entry
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link to="/qip/wizard">
+            <Button variant="ghost" className="gap-2">
+              <Wand2 className="h-4 w-4" />
+              Open wizard
+            </Button>
+          </Link>
+          <Link to="/qip/new">
+            <Button className="gap-2">
+              <Plus className="h-4 w-4" />
+              New entry
+            </Button>
+          </Link>
+        </div>
       </header>
 
       <QipSuggestionsPanel />
@@ -174,6 +198,7 @@ function GoalRow({ goal: g }: { goal: QipGoal }) {
     g.status === "active" ? Target :
     g.status === "carried_forward" ? ArrowRight :
     CircleDashed;
+  const complete = isGoalComplete(g);
 
   return (
     <Link
@@ -183,6 +208,13 @@ function GoalRow({ goal: g }: { goal: QipGoal }) {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+            <span
+              className={`inline-block w-2 h-2 rounded-full shrink-0 ${
+                complete ? "bg-high" : "bg-low"
+              }`}
+              title={complete ? "Complete" : "Draft - body fields missing"}
+              aria-label={complete ? "Complete" : "Draft"}
+            />
             <KindIcon className="h-3.5 w-3.5" />
             <span className="capitalize">{g.kind}</span>
             <span>&middot;</span>

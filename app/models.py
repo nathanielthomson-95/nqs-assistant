@@ -179,6 +179,16 @@ class QipGoal(Base):
         default=datetime.utcnow, onupdate=datetime.utcnow
     )
 
+    # Provenance (nullable): set when goal was created via "Use as draft"
+    # from a suggestion. Used by the suggest service to filter out proposed
+    # suggestions that overlap substantially with an existing goal's
+    # source reflections, preventing reworded/refreshed suggestions from
+    # resurfacing after the educator has already acted on the pattern.
+    source_suggestion_fingerprint: Mapped[str | None] = mapped_column(
+        index=True, default=None
+    )
+    source_reflection_ids_json: Mapped[str] = mapped_column(default="[]")
+
 
 class QipDismissedSuggestion(Base):
     """A pattern-surfacing suggestion the educator dismissed.

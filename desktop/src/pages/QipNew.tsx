@@ -98,6 +98,8 @@ export function QipNewPage() {
           : undefined;
       const payload = toCreatePayload(values, author, {
         evidence: extraEvidence,
+        source_suggestion_fingerprint: state.fromSuggestion?.fingerprint ?? null,
+        source_reflection_ids: state.fromSuggestion?.cited_reflection_ids,
       });
       const created = await api.createQipGoal(payload);
 

@@ -288,6 +288,10 @@ export interface QipGoal {
   author: string;
   created_at: string;
   updated_at: string;
+  /** Set when the goal was created from a suggestion via "Use as draft". */
+  source_suggestion_fingerprint: string | null;
+  /** Reflection IDs the originating suggestion cited. Empty for hand-written goals. */
+  source_reflection_ids: number[];
 }
 
 export interface QipGoalCreate {
@@ -313,6 +317,19 @@ export interface QipGoalCreate {
   evidence?: QipEvidence[];
   centre_id?: number | null;
   author: string;
+  source_suggestion_fingerprint?: string | null;
+  source_reflection_ids?: number[];
+}
+
+/** Returns true when all four Reg 55 body sections have content, marking
+ * the goal as ready to be surfaced at A&R. */
+export function isGoalComplete(goal: QipGoal): boolean {
+  return Boolean(
+    goal.current_practice.trim() &&
+      goal.goal_statement.trim() &&
+      goal.strategies.trim() &&
+      goal.success_measure.trim(),
+  );
 }
 
 export type QipGoalUpdate = Partial<QipGoalCreate>;

@@ -19,7 +19,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.models import QipDismissedSuggestion, Reflection
+from app.models import QipDismissedSuggestion, QipGoal, Reflection
 from app.services import qip_suggest as suggest_service
 
 
@@ -377,6 +377,107 @@ def test_fingerprint_differs_when_kind_differs():
     a = suggest_service.fingerprint_for("1", "strength", [1, 2, 3])
     b = suggest_service.fingerprint_for("1", "improvement", [1, 2, 3])
     assert a != b
+
+
+# --- Overlap with existing goals ---
+
+def _make_goal_from_citations(db, *, author: str, cited_ids: list[int]) -> QipGoal:
+    """Create a goal that records cited_ids as its source reflections, the way
+    QipNew would when saving from a suggestion."""
+    g = QipGoal(
+        title="Existing goal",
+        quality_area="1",
+        kind="strength",
+        status="proposed",
+        author=author,
+        source_suggestion_fingerprint="existing-fp",
+        source_reflection_ids_json=json.dumps(sorted(cited_ids)),
+    )
+    db.add(g)
+    db.commit()
+    db.refresh(g)
+    return g
+
+
+def test_suggest_suppressed_when_overlapping_existing_goal(client, db_session, monkeypatch):
+    r1 = _make_reflection(db_session, body="A.", quality_areas=["1"])
+    r2 = _make_reflection(db_session, body="B.", quality_areas=["1"])
+    r3 = _make_reflection(db_session, body="C.", quality_areas=["1"])
+
+    # Existing goal already cites these three
+    _make_goal_from_citations(db_session, author="Nathan T.", cited_ids=[r1.id, r2.id, r3.id])
+
+    # Gemini reproposes the same cluster
+    _stub_model(monkeypatch, [{
+        "title": "Already-addressed pattern",
+        "quality_area": "1",
+        "kind": "strength",
+        "pattern_summary": "Same pattern that led to the existing goal.",
+        "reasons": [
+            {"reflection_id": r1.id, "quote": "A."},
+            {"reflection_id": r2.id, "quote": "B."},
+            {"reflection_id": r3.id, "quote": "C."},
+        ],
+    }])
+
+    resp = client.post("/qip/suggest", json={"author": "Nathan T.", "recency_days": 60})
+    assert resp.status_code == 200
+    assert resp.json()["suggestions"] == []
+
+
+def test_suggest_still_surfaces_when_overlap_below_threshold(client, db_session, monkeypatch):
+    # Five reflections total
+    r1 = _make_reflection(db_session, body="A.", quality_areas=["1"])
+    r2 = _make_reflection(db_session, body="B.", quality_areas=["1"])
+    r3 = _make_reflection(db_session, body="C.", quality_areas=["1"])
+    r4 = _make_reflection(db_session, body="D.", quality_areas=["1"])
+    r5 = _make_reflection(db_session, body="E.", quality_areas=["1"])
+
+    # Existing goal cites 1,2,3
+    _make_goal_from_citations(db_session, author="Nathan T.", cited_ids=[r1.id, r2.id, r3.id])
+
+    # New suggestion cites 3,4,5 - one overlap, five unique = 1/5 = 0.2, well below 0.6
+    _stub_model(monkeypatch, [{
+        "title": "New cluster",
+        "quality_area": "1",
+        "kind": "strength",
+        "pattern_summary": "Different reflections mostly.",
+        "reasons": [
+            {"reflection_id": r3.id, "quote": "C."},
+            {"reflection_id": r4.id, "quote": "D."},
+            {"reflection_id": r5.id, "quote": "E."},
+        ],
+    }])
+
+    resp = client.post("/qip/suggest", json={"author": "Nathan T.", "recency_days": 60})
+    assert resp.status_code == 200
+    assert len(resp.json()["suggestions"]) == 1
+
+
+def test_overlap_check_is_per_author(client, db_session, monkeypatch):
+    """One author's goals do not suppress another's suggestions."""
+    r1 = _make_reflection(db_session, body="A.", quality_areas=["1"])
+    r2 = _make_reflection(db_session, body="B.", quality_areas=["1"])
+    r3 = _make_reflection(db_session, body="C.", quality_areas=["1"])
+
+    # Someone else already has a goal citing these
+    _make_goal_from_citations(db_session, author="Other Educator", cited_ids=[r1.id, r2.id, r3.id])
+
+    _stub_model(monkeypatch, [{
+        "title": "Same cluster from Nathan's view",
+        "quality_area": "1",
+        "kind": "strength",
+        "pattern_summary": "Nathan hasn't addressed this yet.",
+        "reasons": [
+            {"reflection_id": r1.id, "quote": "A."},
+            {"reflection_id": r2.id, "quote": "B."},
+            {"reflection_id": r3.id, "quote": "C."},
+        ],
+    }])
+
+    resp = client.post("/qip/suggest", json={"author": "Nathan T.", "recency_days": 60})
+    assert resp.status_code == 200
+    assert len(resp.json()["suggestions"]) == 1
 
 
 def test_fingerprint_survives_title_rewording(client, db_session, monkeypatch):

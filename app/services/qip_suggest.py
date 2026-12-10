@@ -34,7 +34,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import QipDismissedSuggestion, Reflection
+from app.models import QipDismissedSuggestion, QipGoal, Reflection
 from app.schemas import (
     CoverageGap,
     QipDismissSuggestion,
@@ -55,6 +55,11 @@ MIN_REFLECTIONS_FOR_SCAN = 3
 MIN_CITATIONS_PER_SUGGESTION = 3
 MAX_SUGGESTIONS_RETURNED = 5
 MAX_REFLECTIONS_IN_CONTEXT = 50
+# Jaccard overlap threshold above which a proposed suggestion is treated as
+# already addressed by an existing goal. 0.6 is forgiving enough to catch
+# "same cluster with one reflection different" while letting genuinely
+# different clusters through.
+EXISTING_GOAL_OVERLAP_THRESHOLD = 0.6
 
 _RETRY_CODES = (429, 500, 502, 503, 504)
 _MAX_ATTEMPTS = 3
@@ -111,6 +116,9 @@ def suggest(db: Session, req: QipSuggestRequest) -> QipSuggestResponse:
     reflections_by_id = {r.id: r for r in reflections}
 
     dismissed_fingerprints = _load_dismissed_fingerprints(db, req.author)
+    existing_goal_citation_sets = _load_existing_goal_source_reflections(
+        db, req.author
+    )
 
     suggestions: list[QipSuggestion] = []
     for item in parsed:
@@ -118,6 +126,10 @@ def suggest(db: Session, req: QipSuggestRequest) -> QipSuggestResponse:
         if suggestion is None:
             continue
         if suggestion.fingerprint in dismissed_fingerprints:
+            continue
+        if _overlaps_existing_goal(
+            suggestion.cited_reflection_ids, existing_goal_citation_sets
+        ):
             continue
         suggestions.append(suggestion)
         if len(suggestions) >= MAX_SUGGESTIONS_RETURNED:
@@ -278,6 +290,14 @@ Hard rules you MUST follow. Breaking any of these invalidates the whole response
 6. For each suggestion, assign a Quality Area (1-7) and a kind:
    - "strength" where the pattern shows something the service does well
    - "improvement" where the pattern shows something worth working on
+7. Before finalising, consider EVERY Quality Area that has at least 3
+   cited reflections in the context. Do not favour QA1 just because it
+   tends to be richest. If a QA has three or more reflections pointing in
+   the same direction, it must be represented, strength or improvement.
+8. Do not split one pattern into two suggestions just because you can
+   phrase it two ways. One pattern, one suggestion. If two candidate
+   suggestions would cite largely the same reflections in the same QA and
+   kind, combine them into one.
 
 Output JSON matching this exact shape and nothing else, no prose before or
 after, no markdown fences:
@@ -495,3 +515,48 @@ def _load_dismissed_fingerprints(db: Session, author: str) -> set[str]:
         )
     ).all()
     return {r[0] for r in rows}
+
+
+# --- Existing-goal overlap filtering ---
+
+def _load_existing_goal_source_reflections(
+    db: Session, author: str
+) -> list[set[int]]:
+    """Return the set of reflection IDs cited as the source for each existing
+    QIP goal of this author. Goals with no source citations are skipped.
+
+    Used to filter out reproposed suggestions whose citation set overlaps
+    too much with a goal the educator already acted on."""
+    rows = db.execute(
+        select(QipGoal.source_reflection_ids_json).where(
+            QipGoal.author == author,
+            QipGoal.source_reflection_ids_json != "[]",
+            QipGoal.source_reflection_ids_json.is_not(None),
+        )
+    ).all()
+    out: list[set[int]] = []
+    for (raw,) in rows:
+        parsed = _safe_json_list(raw)
+        ids = {int(x) for x in parsed if isinstance(x, (int, str)) and str(x).lstrip("-").isdigit()}
+        if ids:
+            out.append(ids)
+    return out
+
+
+def _overlaps_existing_goal(
+    proposed_ids: list[int],
+    existing_sets: list[set[int]],
+) -> bool:
+    """Return True if the proposed citation set overlaps >= threshold with
+    any existing goal's source reflections (Jaccard similarity)."""
+    if not proposed_ids or not existing_sets:
+        return False
+    proposed = set(proposed_ids)
+    for existing in existing_sets:
+        union = proposed | existing
+        if not union:
+            continue
+        jaccard = len(proposed & existing) / len(union)
+        if jaccard >= EXISTING_GOAL_OVERLAP_THRESHOLD:
+            return True
+    return False

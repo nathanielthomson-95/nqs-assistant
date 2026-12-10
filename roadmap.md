@@ -1,6 +1,6 @@
 # Precedent roadmap
 
-Last updated: 2026-12-10 (Precedent desktop v0.2.4 shipped: QIP Sessions 1 and 2a complete, pattern-surfacing assist live with author scoping fix).
+Last updated: 2026-12-10 (QIP Sessions 1 and 2a + framework-tag inherit + evidence auto-attach + fingerprint hardening + first-time wizard + completeness indicator all shipped. v0.2.7 live).
 
 ## How this document works
 
@@ -55,7 +55,13 @@ A simple, fast capture flow: who, what happened, which children, optional tags. 
 - **Exceeding themes self-check UI** — walks the service through the three themes for each QA and checks whether their claims are backed by evidence
 - **Service philosophy settings record** — captures the service's philosophy and vision once, so framework-adjacent features can reference it
 
-### 5. Consent-tracked Children table — Platform
+### 5. Reflection attachments visible from QIP evidence — Build
+
+Reflections already carry photo/note/link/file attachments. When a reflection is linked as evidence on a QIP goal (either via Use-as-draft or manually), the attached photos should be visible from the goal's evidence section without the educator having to open the reflection in a new tab. The wiring to fetch attachments by reflection id already exists; this is purely a UI pass.
+
+Follows the "no file storage layer on the QIP" design decision made 2026-12-10: images attach to reflections, reflections become evidence on goals, photos travel with them. Keeps the QIP module free of its own storage concerns until V3.
+
+### 6. Consent-tracked Children table — Platform
 
 Currently Children is a free-text field on reflections. For a pilot with real services we need:
 
@@ -66,7 +72,7 @@ Currently Children is a free-text field on reflections. For a pilot with real se
 
 Flagged as deferred when we shipped the portfolio PDF. Without it we cannot ship to a pilot ethically.
 
-### 6. Learning stories — Build
+### 7. Learning stories — Build
 
 Educators already write these. A dedicated flow (photo + narrative + framework tags) that exports cleanly for families means Precedent earns a daily place in their workflow, not just a weekly or monthly one.
 
@@ -74,7 +80,7 @@ Educators already write these. A dedicated flow (photo + narrative + framework t
 
 ## Later (V3 and beyond)
 
-### 7. Auth and multi-user — Platform
+### 8. Auth and multi-user — Platform
 
 V3 (team coordination) depends on this. Current Precedent assumes one user. To move past that:
 
@@ -101,13 +107,13 @@ A QIP is a centre-wide document, so the suggest scan should not be "your reflect
 
 Non-trivial. One good weekend plus follow-up rather than a session.
 
-### 8. State frameworks beyond VEYLDF — Build
+### 9. State frameworks beyond VEYLDF — Build
 
 The scope originally covered all states. Each state adds its own regulations, policies and sometimes frameworks (QKLG in QLD, for instance). Each is a small ingestion job plus eval set.
 
 Priority order worth debating: NSW (biggest market), then QLD, WA, SA, TAS, ACT, NT.
 
-### 9. Interop with existing tools — Build
+### 10. Interop with existing tools — Build
 
 Services are stuck with Storypark, Xplor, Kidsoft etc. The ask is not "switch to us", it is "let us supplement what you already have". Import-only to start:
 
@@ -117,15 +123,15 @@ Services are stuck with Storypark, Xplor, Kidsoft etc. The ask is not "switch to
 
 Export last, once educators trust us with their data.
 
-### 10. Program evaluation — Build
+### 11. Program evaluation — Build
 
 How does a service know its program worked? A dedicated flow that references philosophy, planned program, observed outcomes and children's voice, over a defined period (term, year).
 
-### 11. Floor book export — Build
+### 12. Floor book export — Build
 
 Floor books are the collaborative physical learning records many services keep. A clean export from reflections and learning stories linked to a theme or inquiry. Prints to A3.
 
-### 12. ILPs (Individual Learning Plans) — Build
+### 13. ILPs (Individual Learning Plans) — Build
 
 Required for children with additional needs. A structured ILP flow that pulls from reflections and observations tagged to that child.
 

@@ -115,6 +115,11 @@ def to_read(row: QipGoal) -> QipGoalRead:
         author=row.author,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        source_suggestion_fingerprint=row.source_suggestion_fingerprint,
+        source_reflection_ids=[
+            int(x) for x in _load_list(row.source_reflection_ids_json)
+            if isinstance(x, (int, str)) and str(x).lstrip("-").isdigit()
+        ],
     )
 
 
@@ -145,6 +150,8 @@ def create(db: Session, payload: QipGoalCreate) -> QipGoal:
         evidence_json=_dump_evidence(payload.evidence),
         centre_id=payload.centre_id,
         author=payload.author,
+        source_suggestion_fingerprint=payload.source_suggestion_fingerprint,
+        source_reflection_ids_json=_dump_list(payload.source_reflection_ids),
         created_at=now,
         updated_at=now,
     )
@@ -179,6 +186,8 @@ def update(db: Session, row: QipGoal, payload: QipGoalUpdate) -> QipGoal:
     if "evidence" in data:
         row.evidence_json = _dump_evidence(payload.evidence or [])
         data.pop("evidence")
+    if "source_reflection_ids" in data:
+        row.source_reflection_ids_json = _dump_list(data.pop("source_reflection_ids") or [])
     # Enums carried as strings
     for key in _ENUM_FIELDS:
         if key in data and data[key] is not None:

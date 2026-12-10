@@ -8,6 +8,7 @@ import { ReflectionDetailPage } from "./pages/ReflectionDetail";
 import { QipPage } from "./pages/Qip";
 import { QipNewPage } from "./pages/QipNew";
 import { QipDetailPage } from "./pages/QipDetail";
+import { QipWizardPage } from "./pages/QipWizard";
 import { SettingsPage } from "./pages/Settings";
 
 /**
@@ -27,6 +28,7 @@ const router = createBrowserRouter([
       { path: "/reflections/new", element: <ReflectionNewPage /> },
       { path: "/reflections/:id", element: <ReflectionDetailPage /> },
       { path: "/qip", element: <QipPage /> },
+      { path: "/qip/wizard", element: <QipWizardPage /> },
       { path: "/qip/new", element: <QipNewPage /> },
       { path: "/qip/:id", element: <QipDetailPage /> },
       { path: "/settings", element: <SettingsPage /> },

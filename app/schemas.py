@@ -493,6 +493,13 @@ class QipGoalBase(BaseModel):
     centre_id: int | None = None
     author: str = Field(min_length=1, max_length=200)
 
+    # Provenance - set when creating from a suggestion. Both nullable;
+    # hand-written goals leave them empty.
+    source_suggestion_fingerprint: str | None = Field(
+        default=None, max_length=64
+    )
+    source_reflection_ids: list[int] = []
+
 
 class QipGoalCreate(QipGoalBase):
     pass
@@ -530,6 +537,9 @@ class QipGoalUpdate(BaseModel):
 
     centre_id: int | None = None
     author: str | None = Field(default=None, min_length=1, max_length=200)
+
+    source_suggestion_fingerprint: str | None = Field(default=None, max_length=64)
+    source_reflection_ids: list[int] | None = None
 
 
 class QipGoalRead(QipGoalBase):

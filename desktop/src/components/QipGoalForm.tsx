@@ -77,10 +77,13 @@ export function emptyFormValues(): QipFormValues {
 
 /** Optional extras the create path may want to attach alongside the form
  * body, such as evidence items derived from a suggestion the user used as
- * a draft. Kept outside QipFormValues because the form itself doesn't
- * edit these; they're carry-through data. */
+ * a draft, and provenance so the suggest service can dedupe reproposed
+ * suggestions against this goal later. Kept outside QipFormValues because
+ * the form itself doesn't edit these; they're carry-through data. */
 export type ExtraCreateFields = {
   evidence?: QipEvidence[];
+  source_suggestion_fingerprint?: string | null;
+  source_reflection_ids?: number[];
 };
 
 export function toCreatePayload(
@@ -108,6 +111,8 @@ export function toCreatePayload(
     veyldf_outcomes: v.veyldf_outcomes,
     exceeding_themes: v.exceeding_themes,
     evidence: extras.evidence,
+    source_suggestion_fingerprint: extras.source_suggestion_fingerprint,
+    source_reflection_ids: extras.source_reflection_ids,
     author,
   };
 }

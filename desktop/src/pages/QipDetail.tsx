@@ -5,6 +5,7 @@ import { ArrowLeft, Save, Trash2, Plus, FileText, MessageSquare, Link2, Edit3, X
 import { api, ApiError } from "../lib/api";
 import {
   EXCEEDING_THEMES,
+  isGoalComplete,
   type QipGoal,
   type QipProgressNote,
   type QipEvidence,
@@ -179,7 +180,16 @@ export function QipDetailPage() {
         </Link>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="font-serif text-2xl text-foreground truncate">{goal.title}</h1>
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${
+                  isGoalComplete(goal) ? "bg-high" : "bg-low"
+                }`}
+                title={isGoalComplete(goal) ? "Complete" : "Draft - body fields missing"}
+                aria-label={isGoalComplete(goal) ? "Complete" : "Draft"}
+              />
+              <h1 className="font-serif text-2xl text-foreground truncate">{goal.title}</h1>
+            </div>
             <div className="text-sm text-muted-foreground mt-1 flex items-center gap-2 flex-wrap">
               <span>QA{goal.quality_area}</span>
               <span>&middot;</span>
@@ -188,6 +198,10 @@ export function QipDetailPage() {
               <span className="capitalize">{goal.status.replace(/_/g, " ")}</span>
               {goal.timeframe_text && (<><span>&middot;</span><span>{goal.timeframe_text}</span></>)}
               {goal.target_date && (<><span>&middot;</span><span>by {goal.target_date}</span></>)}
+              <span>&middot;</span>
+              <span className={isGoalComplete(goal) ? "text-high" : "text-low"}>
+                {isGoalComplete(goal) ? "Complete" : "Draft"}
+              </span>
             </div>
           </div>
           {!editing && (
