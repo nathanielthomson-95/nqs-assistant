@@ -44,6 +44,7 @@ from app.schemas import (
     QipSuggestionReason,
     QipSuggestRequest,
     QipSuggestResponse,
+    SuggestionFrameworkTags,
 )
 
 logger = logging.getLogger("nqs")
@@ -81,6 +82,10 @@ class _ReflectionLite:
     title: str | None
     body: str
     nqs_quality_areas: list[str]
+    nqs_elements: list[str]
+    eylf_outcomes: list[str]
+    mtop_outcomes: list[str]
+    veyldf_outcomes: list[str]
 
 
 def suggest(db: Session, req: QipSuggestRequest) -> QipSuggestResponse:
@@ -191,6 +196,10 @@ def _load_reflections(
             title=r.title,
             body=r.body,
             nqs_quality_areas=_safe_json_list(r.nqs_quality_areas_json),
+            nqs_elements=_safe_json_list(r.nqs_elements_json),
+            eylf_outcomes=_safe_json_list(r.eylf_outcomes_json),
+            mtop_outcomes=_safe_json_list(r.mtop_outcomes_json),
+            veyldf_outcomes=_safe_json_list(r.veyldf_outcomes_json),
         )
         for r in rows
     ]
@@ -426,6 +435,8 @@ def _build_suggestion(
     if len(reasons) < MIN_CITATIONS_PER_SUGGESTION:
         return None
 
+    framework_tags = _union_framework_tags(cited_ids, reflections_by_id)
+
     return QipSuggestion(
         fingerprint=fingerprint_for(title, qa.value, cited_ids),
         title=title[:200],
@@ -434,6 +445,36 @@ def _build_suggestion(
         pattern_summary=pattern[:400],
         reasons=reasons,
         cited_reflection_ids=cited_ids,
+        framework_tags=framework_tags,
+    )
+
+
+def _union_framework_tags(
+    cited_ids: list[int],
+    reflections_by_id: dict[int, _ReflectionLite],
+) -> SuggestionFrameworkTags:
+    """Union of framework tags across the cited reflections.
+
+    Mechanical roll-up only. Sorted + deduped so the order the educator
+    sees is stable. The educator unticks any that apply to a reflection
+    but not to the goal."""
+    nqs_elements: set[str] = set()
+    eylf: set[str] = set()
+    mtop: set[str] = set()
+    veyldf: set[str] = set()
+    for rid in cited_ids:
+        r = reflections_by_id.get(rid)
+        if r is None:
+            continue
+        nqs_elements.update(r.nqs_elements)
+        eylf.update(r.eylf_outcomes)
+        mtop.update(r.mtop_outcomes)
+        veyldf.update(r.veyldf_outcomes)
+    return SuggestionFrameworkTags(
+        nqs_elements=sorted(nqs_elements),
+        eylf_outcomes=sorted(eylf),
+        mtop_outcomes=sorted(mtop),
+        veyldf_outcomes=sorted(veyldf),
     )
 
 

@@ -517,22 +517,50 @@ function EvidenceSection({
         <ul className="space-y-2 mb-4">
           {items.map((ev, idx) => {
             const Icon = EVIDENCE_ICONS[ev.kind] ?? FileText;
-            const secondary =
-              ev.kind === "reflection" && ev.reflection_id
-                ? `Reflection #${ev.reflection_id}`
-                : ev.kind === "external" && ev.url
-                ? ev.url
-                : null;
+            const isLinkedReflection =
+              ev.kind === "reflection" && typeof ev.reflection_id === "number";
             return (
               <li key={idx} className="rounded-md border border-border p-3 flex items-start gap-3">
                 <Icon className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium text-foreground">
-                    {ev.caption || <span className="italic text-muted-foreground">Untitled evidence</span>}
-                  </div>
+                  {isLinkedReflection ? (
+                    <Link
+                      to={`/reflections/${ev.reflection_id}`}
+                      className="text-sm font-medium text-foreground hover:underline"
+                    >
+                      {ev.caption || `Reflection #${ev.reflection_id}`}
+                    </Link>
+                  ) : (
+                    <div className="text-sm font-medium text-foreground">
+                      {ev.caption || <span className="italic text-muted-foreground">Untitled evidence</span>}
+                    </div>
+                  )}
                   <div className="text-xs text-muted-foreground mt-0.5 capitalize">
                     {ev.kind}
-                    {secondary && <> &middot; {secondary}</>}
+                    {isLinkedReflection && (
+                      <>
+                        {" "}&middot;{" "}
+                        <Link
+                          to={`/reflections/${ev.reflection_id}`}
+                          className="hover:text-foreground hover:underline"
+                        >
+                          Open reflection #{ev.reflection_id}
+                        </Link>
+                      </>
+                    )}
+                    {ev.kind === "external" && ev.url && (
+                      <>
+                        {" "}&middot;{" "}
+                        <a
+                          href={ev.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover:text-foreground hover:underline"
+                        >
+                          {ev.url}
+                        </a>
+                      </>
+                    )}
                   </div>
                   {ev.note && (
                     <div className="text-sm text-muted-foreground mt-1 italic">

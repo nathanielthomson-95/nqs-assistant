@@ -325,6 +325,13 @@ export interface QipSuggestionReason {
   quote: string;
 }
 
+export interface SuggestionFrameworkTags {
+  nqs_elements: string[];
+  eylf_outcomes: string[];
+  mtop_outcomes: string[];
+  veyldf_outcomes: string[];
+}
+
 export interface QipSuggestion {
   fingerprint: string;
   title: string;
@@ -333,6 +340,7 @@ export interface QipSuggestion {
   pattern_summary: string;
   reasons: QipSuggestionReason[];
   cited_reflection_ids: number[];
+  framework_tags: SuggestionFrameworkTags;
 }
 
 export interface QipCoverageGap {

@@ -32,6 +32,10 @@ def _make_reflection(
     author: str = "Nathan T.",
     days_ago: int = 1,
     quality_areas: list[str] | None = None,
+    nqs_elements: list[str] | None = None,
+    eylf_outcomes: list[str] | None = None,
+    mtop_outcomes: list[str] | None = None,
+    veyldf_outcomes: list[str] | None = None,
     title: str | None = None,
 ) -> Reflection:
     r = Reflection(
@@ -39,10 +43,10 @@ def _make_reflection(
         body=body,
         kind="individual",
         nqs_quality_areas_json=json.dumps(quality_areas or []),
-        nqs_elements_json="[]",
-        eylf_outcomes_json="[]",
-        mtop_outcomes_json="[]",
-        veyldf_outcomes_json="[]",
+        nqs_elements_json=json.dumps(nqs_elements or []),
+        eylf_outcomes_json=json.dumps(eylf_outcomes or []),
+        mtop_outcomes_json=json.dumps(mtop_outcomes or []),
+        veyldf_outcomes_json=json.dumps(veyldf_outcomes or []),
         tags_json="[]",
         attachments_json="[]",
         children_json="[]",
@@ -376,3 +380,53 @@ def test_recency_days_below_minimum_rejected(client):
 def test_recency_days_above_maximum_rejected(client):
     resp = client.post("/qip/suggest", json={"author": "Nathan T.", "recency_days": 9999})
     assert resp.status_code == 422
+
+
+# --- Framework tag union ---
+
+def test_suggest_rolls_up_framework_tags_from_cited_reflections(client, db_session, monkeypatch):
+    r1 = _make_reflection(
+        db_session,
+        body="A.",
+        quality_areas=["1"],
+        nqs_elements=["1.1.1", "1.2.2"],
+        eylf_outcomes=["1", "4"],
+    )
+    r2 = _make_reflection(
+        db_session,
+        body="B.",
+        quality_areas=["1"],
+        nqs_elements=["1.2.2", "1.3.1"],  # 1.2.2 duplicated with r1
+        eylf_outcomes=["4", "5"],  # 4 duplicated
+        mtop_outcomes=["2"],
+    )
+    r3 = _make_reflection(
+        db_session,
+        body="C.",
+        quality_areas=["1"],
+        nqs_elements=["1.3.1"],  # all duplicates
+        veyldf_outcomes=["3"],
+    )
+
+    _stub_model(monkeypatch, [{
+        "title": "Rich block play",
+        "quality_area": "1",
+        "kind": "strength",
+        "pattern_summary": "Three reflections describe sustained child-led block play.",
+        "reasons": [
+            {"reflection_id": r1.id, "quote": "A."},
+            {"reflection_id": r2.id, "quote": "B."},
+            {"reflection_id": r3.id, "quote": "C."},
+        ],
+    }])
+
+    resp = client.post("/qip/suggest", json={"author": "Nathan T.", "recency_days": 60})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert len(body["suggestions"]) == 1
+    tags = body["suggestions"][0]["framework_tags"]
+    # Union, deduped, sorted
+    assert tags["nqs_elements"] == ["1.1.1", "1.2.2", "1.3.1"]
+    assert tags["eylf_outcomes"] == ["1", "4", "5"]
+    assert tags["mtop_outcomes"] == ["2"]
+    assert tags["veyldf_outcomes"] == ["3"]

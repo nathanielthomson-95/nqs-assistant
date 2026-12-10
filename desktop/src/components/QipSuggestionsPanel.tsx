@@ -285,6 +285,7 @@ function SuggestionCard({
           pattern_summary: s.pattern_summary,
           cited_reflection_ids: s.cited_reflection_ids,
           reasons: s.reasons,
+          framework_tags: s.framework_tags,
         },
       },
     });

@@ -555,12 +555,30 @@ class QipSuggestionReason(BaseModel):
     quote: str = Field(min_length=1, max_length=500)
 
 
+class SuggestionFrameworkTags(BaseModel):
+    """Union of framework tags from the reflections that back a suggestion.
+
+    This is a mechanical roll-up, not an AI judgement: whichever tags the
+    educator chose when writing each cited reflection, surfaced together
+    at the goal level. The educator reviews and unticks any that apply to
+    the reflection but not to the goal.
+    """
+    nqs_elements: list[str] = []
+    eylf_outcomes: list[str] = []
+    mtop_outcomes: list[str] = []
+    veyldf_outcomes: list[str] = []
+
+
 class QipSuggestion(BaseModel):
     """A candidate QIP goal surfaced from a pattern across reflections.
 
     Never writes the goal itself. 'title' is a short label the educator
     might rewrite entirely; 'pattern_summary' is one sentence stating the
     pattern Gemini noticed, not a draft of the goal statement.
+
+    'framework_tags' is the union of tags from the cited reflections. Safe
+    to pre-populate on the goal with a review step; the educator decides
+    whether each tag applies at the goal level too.
     """
     fingerprint: str = Field(min_length=16, max_length=64)
     title: str = Field(min_length=1, max_length=200)
@@ -569,6 +587,7 @@ class QipSuggestion(BaseModel):
     pattern_summary: str = Field(min_length=1, max_length=400)
     reasons: list[QipSuggestionReason] = Field(min_length=3)
     cited_reflection_ids: list[int] = Field(min_length=3)
+    framework_tags: SuggestionFrameworkTags = SuggestionFrameworkTags()
 
 
 class CoverageGap(BaseModel):

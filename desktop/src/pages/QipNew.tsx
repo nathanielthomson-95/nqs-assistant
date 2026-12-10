@@ -15,13 +15,15 @@ import type {
   QipKind,
   QipQualityArea,
   QipSuggestionReason,
+  SuggestionFrameworkTags,
 } from "../lib/types";
 import { useAppStore } from "../lib/store";
 
 /** Shape passed via router state when the user clicks "Use as draft" on a
- * suggestion. Prefills title, QA and kind. The body stays blank because
- * the educator writes those parts, not the AI. Reasons are converted to
- * reflection-evidence items so the reasoning chain carries through. */
+ * suggestion. Prefills title, QA, kind and framework tags. The narrative
+ * body stays blank because the educator writes those parts, not the AI.
+ * Reasons are converted to reflection-evidence items so the reasoning
+ * chain carries through. */
 type PrefillState = {
   prefill?: {
     title: string;
@@ -33,6 +35,7 @@ type PrefillState = {
     pattern_summary: string;
     cited_reflection_ids: number[];
     reasons?: QipSuggestionReason[];
+    framework_tags?: SuggestionFrameworkTags;
   };
 };
 
@@ -64,11 +67,16 @@ export function QipNewPage() {
   const [values, setValues] = useState<QipFormValues>(() => {
     const base = emptyFormValues();
     if (state.prefill) {
+      const tags = state.fromSuggestion?.framework_tags;
       return {
         ...base,
         title: state.prefill.title,
         quality_area: state.prefill.quality_area,
         kind: state.prefill.kind,
+        nqs_elements: tags?.nqs_elements ?? [],
+        eylf_outcomes: tags?.eylf_outcomes ?? [],
+        mtop_outcomes: tags?.mtop_outcomes ?? [],
+        veyldf_outcomes: tags?.veyldf_outcomes ?? [],
       };
     }
     return base;
@@ -133,6 +141,16 @@ export function QipNewPage() {
                 state.fromSuggestion.reasons.length > 0 && (
                   <div className="text-xs text-muted-foreground mt-1">
                     Those reflections will be attached as evidence when you save. Remove any that don't belong in the detail view.
+                  </div>
+                )}
+              {state.fromSuggestion.framework_tags &&
+                (state.fromSuggestion.framework_tags.nqs_elements.length +
+                  state.fromSuggestion.framework_tags.eylf_outcomes.length +
+                  state.fromSuggestion.framework_tags.mtop_outcomes.length +
+                  state.fromSuggestion.framework_tags.veyldf_outcomes.length >
+                  0) && (
+                  <div className="text-xs text-muted-foreground mt-1">
+                    Framework tags from the source reflections are pre-filled in the Link to framework section. Open it and untick any that apply to the reflection but not to the goal.
                   </div>
                 )}
             </div>
