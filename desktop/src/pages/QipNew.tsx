@@ -100,6 +100,25 @@ export function QipNewPage() {
         evidence: extraEvidence,
       });
       const created = await api.createQipGoal(payload);
+
+      // Mark the source suggestion as acted-on so it does not resurface on
+      // the next scan. Fire-and-forget: if this fails, the dismiss can be
+      // done by the user manually. Don't block navigation on it.
+      if (state.fromSuggestion && state.prefill) {
+        void api
+          .dismissQipSuggestion({
+            fingerprint: state.fromSuggestion.fingerprint,
+            author,
+            suggestion_title: state.prefill.title,
+            suggestion_qa: state.prefill.quality_area,
+            suggestion_kind: state.prefill.kind,
+            cited_reflection_ids: state.fromSuggestion.cited_reflection_ids,
+          })
+          .catch(() => {
+            /* silent */
+          });
+      }
+
       navigate(`/qip/${created.id}`, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.detail ?? err.message : String(err));

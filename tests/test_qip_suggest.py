@@ -227,7 +227,7 @@ def test_dismissed_suggestions_do_not_resurface(client, db_session, monkeypatch)
     title = "Dismiss me"
     qa = "1"
     cited_ids = sorted([r1.id, r2.id, r3.id])
-    fingerprint = suggest_service.fingerprint_for(title, qa, cited_ids)
+    fingerprint = suggest_service.fingerprint_for(qa, "strength", cited_ids)
 
     # Pre-populate dismissal
     db_session.add(QipDismissedSuggestion(
@@ -358,16 +358,73 @@ def test_suggest_retries_on_429(client, db_session, monkeypatch):
 
 # --- Fingerprint stability ---
 
-def test_fingerprint_is_stable_across_title_whitespace(monkeypatch):
-    a = suggest_service.fingerprint_for("Celebrate block play", "1", [3, 1, 2])
-    b = suggest_service.fingerprint_for("  celebrate   BLOCK play  ", "1", [2, 3, 1])
+def test_fingerprint_is_independent_of_citation_order():
+    """Same citations in different orders produce the same fingerprint."""
+    a = suggest_service.fingerprint_for("1", "strength", [3, 1, 2])
+    b = suggest_service.fingerprint_for("1", "strength", [2, 3, 1])
     assert a == b
 
 
-def test_fingerprint_differs_when_qa_differs(monkeypatch):
-    a = suggest_service.fingerprint_for("Same title", "1", [1, 2, 3])
-    b = suggest_service.fingerprint_for("Same title", "3", [1, 2, 3])
+def test_fingerprint_differs_when_qa_differs():
+    a = suggest_service.fingerprint_for("1", "strength", [1, 2, 3])
+    b = suggest_service.fingerprint_for("3", "strength", [1, 2, 3])
     assert a != b
+
+
+def test_fingerprint_differs_when_kind_differs():
+    """A strength and an improvement about the same reflections are different
+    suggestions. We want the dedupe to let both through."""
+    a = suggest_service.fingerprint_for("1", "strength", [1, 2, 3])
+    b = suggest_service.fingerprint_for("1", "improvement", [1, 2, 3])
+    assert a != b
+
+
+def test_fingerprint_survives_title_rewording(client, db_session, monkeypatch):
+    """Gemini rewording the title between runs must not break dismissal:
+    after dismissing one wording, the other wording should also be suppressed."""
+    r1 = _make_reflection(db_session, body="A.", quality_areas=["1"])
+    r2 = _make_reflection(db_session, body="B.", quality_areas=["1"])
+    r3 = _make_reflection(db_session, body="C.", quality_areas=["1"])
+
+    _stub_model(monkeypatch, [{
+        "title": "Celebrate block-play depth",
+        "quality_area": "1",
+        "kind": "strength",
+        "pattern_summary": "Three reflections show sustained child-led block play.",
+        "reasons": [
+            {"reflection_id": r1.id, "quote": "A."},
+            {"reflection_id": r2.id, "quote": "B."},
+            {"reflection_id": r3.id, "quote": "C."},
+        ],
+    }])
+    first = client.post("/qip/suggest", json={"author": "Nathan T.", "recency_days": 60}).json()
+    assert len(first["suggestions"]) == 1
+    original_fp = first["suggestions"][0]["fingerprint"]
+
+    # Dismiss under the original wording
+    client.post("/qip/suggestions/dismiss", json={
+        "fingerprint": original_fp,
+        "author": "Nathan T.",
+        "suggestion_title": "Celebrate block-play depth",
+        "suggestion_qa": "1",
+        "suggestion_kind": "strength",
+        "cited_reflection_ids": [r1.id, r2.id, r3.id],
+    })
+
+    # Second scan returns the same pattern under a different title
+    _stub_model(monkeypatch, [{
+        "title": "Highlight sustained block play",  # different wording
+        "quality_area": "1",
+        "kind": "strength",
+        "pattern_summary": "Three reflections show the same thing in different words.",
+        "reasons": [
+            {"reflection_id": r1.id, "quote": "A."},
+            {"reflection_id": r2.id, "quote": "B."},
+            {"reflection_id": r3.id, "quote": "C."},
+        ],
+    }])
+    second = client.post("/qip/suggest", json={"author": "Nathan T.", "recency_days": 60}).json()
+    assert second["suggestions"] == [], "reworded suggestion must share a fingerprint and be suppressed"
 
 
 # --- Recency bounds ---

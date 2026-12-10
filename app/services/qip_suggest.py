@@ -159,13 +159,21 @@ def dismiss(db: Session, payload: QipDismissSuggestion) -> None:
 
 # --- Fingerprint ---
 
-def fingerprint_for(title: str, qa: str, cited_ids: list[int]) -> str:
-    """Stable id across minor rewordings. Lowercased stripped title + QA +
-    sorted citation ids. sha256 so it survives title tweaks of a word or two,
-    which Gemini does between runs."""
-    normalised_title = " ".join(title.lower().split())
+def fingerprint_for(qa: str, kind: str, cited_ids: list[int]) -> str:
+    """Identifies a suggestion by the shape of its pattern, not its wording.
+
+    Two suggestions that cite the same reflections in the same QA with the
+    same kind are the same suggestion, regardless of how Gemini worded the
+    title between runs. This keeps dismissed and acted-on suggestions from
+    resurfacing under slightly different titles.
+
+    Trade-off: if Gemini legitimately finds two meaningfully different
+    angles on the same reflection set in the same QA + kind, they collapse
+    to one fingerprint and the second is suppressed. Judged worth it
+    because the resurfacing-under-reworded-title case is far more common.
+    """
     normalised_ids = ",".join(str(i) for i in sorted(cited_ids))
-    key = f"{normalised_title}|{qa}|{normalised_ids}"
+    key = f"{qa}|{kind}|{normalised_ids}"
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
@@ -438,7 +446,7 @@ def _build_suggestion(
     framework_tags = _union_framework_tags(cited_ids, reflections_by_id)
 
     return QipSuggestion(
-        fingerprint=fingerprint_for(title, qa.value, cited_ids),
+        fingerprint=fingerprint_for(qa.value, kind.value, cited_ids),
         title=title[:200],
         quality_area=qa,
         kind=kind,
