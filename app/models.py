@@ -178,3 +178,27 @@ class QipGoal(Base):
     updated_at: Mapped[datetime] = mapped_column(
         default=datetime.utcnow, onupdate=datetime.utcnow
     )
+
+
+class QipDismissedSuggestion(Base):
+    """A pattern-surfacing suggestion the educator dismissed.
+
+    Keyed by fingerprint (sha256 of normalised title + QA + sorted cited
+    reflection IDs) so the same suggestion from a later scan is suppressed
+    even if Gemini reworded it slightly. Author scoped so one educator's
+    dismissals do not silence another's. Metadata snapshot kept for later
+    analysis (what kinds of suggestions people find unhelpful).
+    """
+    __tablename__ = "qip_dismissed_suggestions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(index=True)
+    author: Mapped[str] = mapped_column(index=True)
+    centre_id: Mapped[int | None] = mapped_column(
+        ForeignKey("centres.id"), default=None
+    )
+    suggestion_title: Mapped[str]
+    suggestion_qa: Mapped[str]
+    suggestion_kind: Mapped[str]
+    cited_reflection_ids_json: Mapped[str] = mapped_column(default="[]")
+    dismissed_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
