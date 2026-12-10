@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
-import { ArrowLeft, Save, Sparkles } from "lucide-react";
+import { ArrowLeft, Save, Sparkles, RotateCcw, X as XIcon } from "lucide-react";
 
 import { api, ApiError } from "../lib/api";
 import { Button } from "../components/ui/button";
@@ -18,6 +18,7 @@ import type {
   SuggestionFrameworkTags,
 } from "../lib/types";
 import { useAppStore } from "../lib/store";
+import { useFormDraft } from "../hooks/useFormDraft";
 
 /** Shape passed via router state when the user clicks "Use as draft" on a
  * suggestion. Prefills title, QA, kind and framework tags. The narrative
@@ -84,6 +85,15 @@ export function QipNewPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Draft persistence - keyed per-author, suppressed when coming in from a
+  // suggestion (that flow already carries its own prefill from router state).
+  const draftKey = `qip-new.${authorName || "me"}${state.fromSuggestion ? "." + state.fromSuggestion.fingerprint : ""}`;
+  const { savedDraft, savedAt, discard, dismissBanner } = useFormDraft<QipFormValues>(
+    draftKey,
+    values,
+    (v) => v.title.trim().length > 0,
+  );
+
   const canSave = values.title.trim().length > 0 && !saving;
 
   const handleSave = async () => {
@@ -102,6 +112,7 @@ export function QipNewPage() {
         source_reflection_ids: state.fromSuggestion?.cited_reflection_ids,
       });
       const created = await api.createQipGoal(payload);
+      discard();
 
       // Mark the source suggestion as acted-on so it does not resurface on
       // the next scan. Fire-and-forget: if this fails, the dismiss can be
@@ -182,6 +193,37 @@ export function QipNewPage() {
       {error && (
         <div className="p-3 mb-4 rounded-md border border-low/40 bg-low/10 text-sm text-low">
           {error}
+        </div>
+      )}
+
+      {savedDraft && (
+        <div className="p-3 mb-4 rounded-md border border-accent/40 bg-accent/10 text-sm text-foreground flex items-start gap-3">
+          <RotateCcw className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
+          <div className="flex-1 min-w-0">
+            <div>
+              You have an unsaved QIP entry from{" "}
+              {savedAt ? savedAt.toLocaleString() : "earlier"}.
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <Button
+                size="sm"
+                onClick={() => { if (savedDraft) { setValues(savedDraft); dismissBanner(); } }}
+                className="gap-1"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Resume
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => { discard(); }}
+                className="gap-1 text-low hover:text-low"
+              >
+                <XIcon className="h-3.5 w-3.5" />
+                Discard
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 

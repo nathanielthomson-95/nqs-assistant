@@ -1,6 +1,6 @@
 # Precedent roadmap
 
-Last updated: 2026-12-10 (QIP Sessions 1 and 2a + framework-tag inherit + evidence auto-attach + fingerprint hardening + first-time wizard + completeness indicator all shipped. v0.2.7 live).
+Last updated: 2026-12-10 evening. v0.4.1 shipped. Full QIP module, pattern-surfacing assist, observations module, design pass (navy sidebar, page shell, empty state, icon vocabulary), draft persistence on new-entry forms, quick-date chips on observations. Strategic analysis of ECE educator day-to-day pain integrated into priorities below.
 
 ## How this document works
 
@@ -46,6 +46,42 @@ A simple, fast capture flow: who, what happened, which children, optional tags. 
 
 ---
 
+## Insider wins (cross-cuts; identified in 2026-12-10 strategic analysis)
+
+These are the features that educators and directors would recognise and value, but that nobody else in the ECE market does well. Ranked by impact x insider-recognition x achievability. Some are small builds; others depend on the Children table or auth landing first.
+
+### Tier 1 (highest-impact, build right after the platform blockers)
+
+- **Time since last observation per child** — shows which named children haven't been written about in 14+ days. Depends on Children table
+- **Children autocomplete + canonical children list** — stops "Jamie" / "jamie" / "Jaimie" fragmentation. Depends on Children table
+- **Quick-capture overlay (Ctrl+Shift+N) from anywhere** — one-line observation capture from any page. Precedent becomes a thought-dump tool, not a documentation task
+- **Draft persistence on all new-entry forms** — shipped for ObservationNew and QipNew in v0.4.1. Still needed on ReflectionNew (requires lifting state out of ReflectionForm)
+- **Qualification register with expiries** — First Aid, CPR, Child Protection, Mandatory Reporter, with 60/30/7-day reminders. Depends on auth (per-person records)
+
+### Tier 2 (differentiators that need a bit more build)
+
+- **Pre-A&R self-check** — scans QIP, reflections, observations, policies and produces a "here's what an assessor might ask that your records can't answer" list. This is the single strategic differentiator to lean on in demos
+- **Family voice intake widget** — short-lived shareable URL (no family login) that collects a parent response and files it as family_input. Replaces the annual survey ritual
+- **Shift handover prompt** — end-of-shift trigger surfacing incidents, medication times, observations tagged as handover-relevant. Writes to a shared handover log. Depends on multi-user to be fully useful
+- **Observation diversity signal per child** — flags when a child's observations all cluster in the same setting / QA / tone. Depends on Children table
+
+### Tier 3 (bigger builds; require platform work first)
+
+- **Reflection activity heatmap for directors** — per-educator reflection count over the term. Depends on auth
+- **Policy acknowledgment ledger** — depends on auth + Policies module
+- **Incident pattern surfacing** — flags recent incidents in same area / time-of-day / age-group. Depends on Incidents module
+- **Program-reflection tether** — closes the plan → reflect loop. Depends on Program module
+- **Meeting-to-reflection capture** — depends on Meetings module
+
+### Low-effort quality-of-life batch (one session; sort by appetite)
+
+- Smart date parsing ("yesterday" / "Monday" as valid text date inputs) and quick-date chips (partial: chips shipped on ObservationNew in v0.4.1)
+- `?` shortcut shows full keyboard shortcuts overlay
+- "Export as PDF" buttons on every detail view (reflection PDF export infrastructure already in place)
+- Autosave on form inputs (expand the draft persistence pattern to edit flows too)
+- Recent children chip-selector on new observation / reflection form
+- Bulk "promote these N observations into a single reflection" action
+
 ## Soon (next few weeks)
 
 ### 4. QIP Session 3 — Build
@@ -61,7 +97,9 @@ Reflections already carry photo/note/link/file attachments. When a reflection is
 
 Follows the "no file storage layer on the QIP" design decision made 2026-12-10: images attach to reflections, reflections become evidence on goals, photos travel with them. Keeps the QIP module free of its own storage concerns until V3.
 
-### 6. Consent-tracked Children table — Platform
+### 6. Consent-tracked Children table — Platform (HIGHEST UNLOCK)
+
+Promoted priority after 2026-12-10 strategic analysis: this one piece of platform work unlocks "time since last observation", children autocomplete, observation diversity signals, voice tracker, portfolio identity, and proper per-child reporting. Three Tier-1 insider wins and several Tier-2 features depend on it. Should land before the next wave of educator-facing features.
 
 Currently Children is a free-text field on reflections. For a pilot with real services we need:
 
