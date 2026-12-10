@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Info } from "lucide-react";
 import {
   QIP_QUALITY_AREAS,
   EXCEEDING_THEMES,
+  type QipEvidence,
   type QipGoalCreate,
   type QipGoalUpdate,
   type QipKind,
@@ -74,7 +75,19 @@ export function emptyFormValues(): QipFormValues {
   };
 }
 
-export function toCreatePayload(v: QipFormValues, author: string): QipGoalCreate {
+/** Optional extras the create path may want to attach alongside the form
+ * body, such as evidence items derived from a suggestion the user used as
+ * a draft. Kept outside QipFormValues because the form itself doesn't
+ * edit these; they're carry-through data. */
+export type ExtraCreateFields = {
+  evidence?: QipEvidence[];
+};
+
+export function toCreatePayload(
+  v: QipFormValues,
+  author: string,
+  extras: ExtraCreateFields = {},
+): QipGoalCreate {
   return {
     title: v.title.trim(),
     quality_area: v.quality_area,
@@ -94,6 +107,7 @@ export function toCreatePayload(v: QipFormValues, author: string): QipGoalCreate
     mtop_outcomes: v.mtop_outcomes,
     veyldf_outcomes: v.veyldf_outcomes,
     exceeding_themes: v.exceeding_themes,
+    evidence: extras.evidence,
     author,
   };
 }

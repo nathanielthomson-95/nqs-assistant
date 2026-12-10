@@ -284,6 +284,7 @@ function SuggestionCard({
           fingerprint: s.fingerprint,
           pattern_summary: s.pattern_summary,
           cited_reflection_ids: s.cited_reflection_ids,
+          reasons: s.reasons,
         },
       },
     });

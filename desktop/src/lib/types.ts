@@ -241,24 +241,25 @@ export type ExceedingTheme =
 
 export type QipEvidenceKind =
   | "reflection"
-  | "photo"
   | "document"
-  | "observation"
-  | "link"
-  | "other";
+  | "note"
+  | "external";
 
 export interface QipProgressNote {
-  at: string;
+  date: string;
+  note: string;
   author: string;
-  text: string;
 }
 
+/** Mirrors backend app/schemas.py QipEvidence. kind=reflection carries
+ * reflection_id + a caption/note; kind=external carries url + caption;
+ * kind=document or note carries just caption and note. */
 export interface QipEvidence {
   kind: QipEvidenceKind;
-  label: string;
-  ref?: string | null;
+  reflection_id?: number | null;
+  caption?: string | null;
+  url?: string | null;
   note?: string | null;
-  at: string;
 }
 
 export interface QipGoal {

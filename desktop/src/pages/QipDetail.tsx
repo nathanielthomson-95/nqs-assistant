@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
-import { ArrowLeft, Save, Trash2, Plus, FileText, Image, Mic, MessageSquare, Link2, Edit3, X } from "lucide-react";
+import { ArrowLeft, Save, Trash2, Plus, FileText, MessageSquare, Link2, Edit3, X } from "lucide-react";
 
 import { api, ApiError } from "../lib/api";
 import {
@@ -10,6 +10,7 @@ import {
   type QipEvidence,
   type QipEvidenceKind,
 } from "../lib/types";
+import { useAppStore } from "../lib/store";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Input } from "../components/ui/input";
@@ -33,6 +34,7 @@ import {
 export function QipDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { authorName } = useAppStore();
   const [goal, setGoal] = useState<QipGoal | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -116,9 +118,9 @@ export function QipDetailPage() {
   const addProgressNote = async (text: string) => {
     if (!goal || !text.trim()) return;
     const note: QipProgressNote = {
-      at: new Date().toISOString(),
-      author: "me",
-      text: text.trim(),
+      date: new Date().toISOString().slice(0, 10),
+      author: authorName || "me",
+      note: text.trim(),
     };
     const updated = await api.updateQipGoal(goal.id, {
       progress_notes: [...goal.progress_notes, note],
@@ -403,16 +405,15 @@ function ProgressNotesSection({
           .reverse()
           .map((n, revIdx) => {
             const idx = notes.length - 1 - revIdx;
-            const when = new Date(n.at);
             return (
               <li key={idx} className="rounded-md border border-border p-3 flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="text-xs text-muted-foreground mb-1">
-                    {when.toLocaleDateString()} {when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {n.date}
                     {" by "}
                     {n.author}
                   </div>
-                  <div className="text-sm text-foreground whitespace-pre-wrap">{n.text}</div>
+                  <div className="text-sm text-foreground whitespace-pre-wrap">{n.note}</div>
                 </div>
                 <button
                   type="button"
@@ -448,11 +449,9 @@ function ProgressNotesSection({
 
 const EVIDENCE_ICONS: Record<QipEvidenceKind, typeof FileText> = {
   reflection: MessageSquare,
-  photo: Image,
   document: FileText,
-  observation: Mic,
-  link: Link2,
-  other: FileText,
+  note: FileText,
+  external: Link2,
 };
 
 function EvidenceSection({
@@ -466,24 +465,30 @@ function EvidenceSection({
 }) {
   const [showForm, setShowForm] = useState(false);
   const [kind, setKind] = useState<QipEvidenceKind>("reflection");
-  const [label, setLabel] = useState("");
-  const [ref, setRef] = useState("");
+  const [caption, setCaption] = useState("");
+  const [reflectionId, setReflectionId] = useState("");
+  const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
   const [adding, setAdding] = useState(false);
 
   const submit = async () => {
-    if (!label.trim()) return;
+    if (!caption.trim()) return;
     setAdding(true);
     try {
+      const parsedId = reflectionId.trim() ? Number(reflectionId.trim()) : null;
       await onAdd({
         kind,
-        label: label.trim(),
-        ref: ref.trim() || null,
+        caption: caption.trim() || null,
+        reflection_id:
+          kind === "reflection" && parsedId && !Number.isNaN(parsedId)
+            ? parsedId
+            : null,
+        url: kind === "external" && url.trim() ? url.trim() : null,
         note: note.trim() || null,
-        at: new Date().toISOString(),
       });
-      setLabel("");
-      setRef("");
+      setCaption("");
+      setReflectionId("");
+      setUrl("");
       setNote("");
       setKind("reflection");
       setShowForm(false);
@@ -512,17 +517,27 @@ function EvidenceSection({
         <ul className="space-y-2 mb-4">
           {items.map((ev, idx) => {
             const Icon = EVIDENCE_ICONS[ev.kind] ?? FileText;
+            const secondary =
+              ev.kind === "reflection" && ev.reflection_id
+                ? `Reflection #${ev.reflection_id}`
+                : ev.kind === "external" && ev.url
+                ? ev.url
+                : null;
             return (
               <li key={idx} className="rounded-md border border-border p-3 flex items-start gap-3">
                 <Icon className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium text-foreground">{ev.label}</div>
+                  <div className="text-sm font-medium text-foreground">
+                    {ev.caption || <span className="italic text-muted-foreground">Untitled evidence</span>}
+                  </div>
                   <div className="text-xs text-muted-foreground mt-0.5 capitalize">
                     {ev.kind}
-                    {ev.ref && <> &middot; {ev.ref}</>}
+                    {secondary && <> &middot; {secondary}</>}
                   </div>
                   {ev.note && (
-                    <div className="text-sm text-muted-foreground mt-1">{ev.note}</div>
+                    <div className="text-sm text-muted-foreground mt-1 italic">
+                      "{ev.note}"
+                    </div>
                   )}
                 </div>
                 <button
@@ -551,37 +566,51 @@ function EvidenceSection({
                 disabled={adding}
                 className="mt-1.5 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               >
-                <option value="reflection">Reflection</option>
-                <option value="photo">Photo</option>
-                <option value="document">Document</option>
-                <option value="observation">Observation</option>
-                <option value="link">Link</option>
-                <option value="other">Other</option>
+                <option value="reflection">Reflection (link one by ID)</option>
+                <option value="document">Document (a file you keep elsewhere)</option>
+                <option value="note">Note (free text)</option>
+                <option value="external">External (a web link)</option>
               </select>
             </div>
             <div>
-              <Label htmlFor="ev-label">Label</Label>
+              <Label htmlFor="ev-caption">Caption</Label>
               <Input
-                id="ev-label"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
+                id="ev-caption"
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
                 placeholder="e.g. Educator reflection on acknowledgement of country"
                 disabled={adding}
                 className="mt-1.5"
               />
             </div>
           </div>
-          <div>
-            <Label htmlFor="ev-ref">Reference (optional)</Label>
-            <Input
-              id="ev-ref"
-              value={ref}
-              onChange={(e) => setRef(e.target.value)}
-              placeholder="e.g. Reflection #42, file path, URL"
-              disabled={adding}
-              className="mt-1.5"
-            />
-          </div>
+          {kind === "reflection" && (
+            <div>
+              <Label htmlFor="ev-refid">Reflection ID (optional)</Label>
+              <Input
+                id="ev-refid"
+                value={reflectionId}
+                onChange={(e) => setReflectionId(e.target.value)}
+                placeholder="e.g. 42"
+                inputMode="numeric"
+                disabled={adding}
+                className="mt-1.5"
+              />
+            </div>
+          )}
+          {kind === "external" && (
+            <div>
+              <Label htmlFor="ev-url">URL (optional)</Label>
+              <Input
+                id="ev-url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://..."
+                disabled={adding}
+                className="mt-1.5"
+              />
+            </div>
+          )}
           <div>
             <Label htmlFor="ev-note">Note (optional)</Label>
             <Textarea
@@ -598,7 +627,7 @@ function EvidenceSection({
             <Button variant="ghost" size="sm" onClick={() => setShowForm(false)} disabled={adding}>
               Cancel
             </Button>
-            <Button size="sm" onClick={submit} disabled={!label.trim() || adding} className="gap-1">
+            <Button size="sm" onClick={submit} disabled={!caption.trim() || adding} className="gap-1">
               <Plus className="h-3.5 w-3.5" />
               {adding ? "Adding..." : "Add evidence"}
             </Button>

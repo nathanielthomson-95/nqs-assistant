@@ -10,12 +10,18 @@ import {
   toCreatePayload,
   type QipFormValues,
 } from "../components/QipGoalForm";
-import type { QipKind, QipQualityArea } from "../lib/types";
+import type {
+  QipEvidence,
+  QipKind,
+  QipQualityArea,
+  QipSuggestionReason,
+} from "../lib/types";
 import { useAppStore } from "../lib/store";
 
 /** Shape passed via router state when the user clicks "Use as draft" on a
- * suggestion. Only prefills the title, QA and kind. The body stays blank
- * because the educator writes those parts, not the AI. */
+ * suggestion. Prefills title, QA and kind. The body stays blank because
+ * the educator writes those parts, not the AI. Reasons are converted to
+ * reflection-evidence items so the reasoning chain carries through. */
 type PrefillState = {
   prefill?: {
     title: string;
@@ -26,8 +32,21 @@ type PrefillState = {
     fingerprint: string;
     pattern_summary: string;
     cited_reflection_ids: number[];
+    reasons?: QipSuggestionReason[];
   };
 };
+
+/** Turn each suggestion reason into a pre-populated reflection evidence
+ * item. The quote becomes the note; the reflection id and date become the
+ * caption. Educator can remove any that don't belong in the detail view. */
+function reasonsToEvidence(reasons: QipSuggestionReason[]): QipEvidence[] {
+  return reasons.map((r) => ({
+    kind: "reflection" as const,
+    reflection_id: r.reflection_id,
+    caption: `Reflection #${r.reflection_id} · ${r.reflection_date}`,
+    note: r.quote,
+  }));
+}
 
 /**
  * Create a new QIP entry. We default author to "me" for now; once the
@@ -64,7 +83,14 @@ export function QipNewPage() {
     setSaving(true);
     setError(null);
     try {
-      const payload = toCreatePayload(values, author);
+      const extraEvidence =
+        state.fromSuggestion?.reasons &&
+        state.fromSuggestion.reasons.length > 0
+          ? reasonsToEvidence(state.fromSuggestion.reasons)
+          : undefined;
+      const payload = toCreatePayload(values, author, {
+        evidence: extraEvidence,
+      });
       const created = await api.createQipGoal(payload);
       navigate(`/qip/${created.id}`, { replace: true });
     } catch (err) {
@@ -103,6 +129,12 @@ export function QipNewPage() {
                 (based on reflection{state.fromSuggestion.cited_reflection_ids.length === 1 ? "" : "s"}{" "}
                 {state.fromSuggestion.cited_reflection_ids.map((id) => `#${id}`).join(", ")})
               </span>
+              {state.fromSuggestion.reasons &&
+                state.fromSuggestion.reasons.length > 0 && (
+                  <div className="text-xs text-muted-foreground mt-1">
+                    Those reflections will be attached as evidence when you save. Remove any that don't belong in the detail view.
+                  </div>
+                )}
             </div>
           </div>
         </div>
