@@ -11,6 +11,7 @@ import {
   type QipFormValues,
 } from "../components/QipGoalForm";
 import type { QipKind, QipQualityArea } from "../lib/types";
+import { useAppStore } from "../lib/store";
 
 /** Shape passed via router state when the user clicks "Use as draft" on a
  * suggestion. Only prefills the title, QA and kind. The body stays blank
@@ -39,6 +40,7 @@ export function QipNewPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state as PrefillState | null) ?? {};
+  const { authorName } = useAppStore();
 
   const [values, setValues] = useState<QipFormValues>(() => {
     const base = emptyFormValues();
@@ -58,10 +60,11 @@ export function QipNewPage() {
   const canSave = values.title.trim().length > 0 && !saving;
 
   const handleSave = async () => {
+    const author = authorName || "me";
     setSaving(true);
     setError(null);
     try {
-      const payload = toCreatePayload(values, "me");
+      const payload = toCreatePayload(values, author);
       const created = await api.createQipGoal(payload);
       navigate(`/qip/${created.id}`, { replace: true });
     } catch (err) {

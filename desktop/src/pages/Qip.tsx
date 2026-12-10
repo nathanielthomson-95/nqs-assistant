@@ -70,7 +70,7 @@ export function QipPage() {
         </Link>
       </header>
 
-      <QipSuggestionsPanel author="me" />
+      <QipSuggestionsPanel />
 
       <div className="flex flex-wrap items-center gap-2 mb-5">
         <div className="relative flex-1 min-w-48">

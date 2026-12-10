@@ -20,6 +20,7 @@ import {
   type QipSuggestResponse,
 } from "../lib/types";
 import { Button } from "./ui/button";
+import { useAppStore } from "../lib/store";
 
 /**
  * Pattern-surfacing assist panel.
@@ -41,12 +42,15 @@ import { Button } from "./ui/button";
 const RECENCY_OPTIONS = [30, 60, 90, 180] as const;
 
 type Props = {
-  /** The signed-in educator's name/handle. Scopes which reflections get
-   * analysed and which dismissals apply. "me" in the pre-auth world. */
-  author: string;
+  /** Optional override. By default the panel scans reflections authored
+   * by the name the educator set in the reflections flow (persisted in
+   * the app store as authorName). */
+  author?: string;
 };
 
-export function QipSuggestionsPanel({ author }: Props) {
+export function QipSuggestionsPanel({ author: authorOverride }: Props) {
+  const { authorName } = useAppStore();
+  const author = authorOverride ?? authorName;
   const [open, setOpen] = useState(false);
   const [recency, setRecency] = useState<number>(60);
   const [scanning, setScanning] = useState(false);
@@ -57,6 +61,12 @@ export function QipSuggestionsPanel({ author }: Props) {
   );
 
   const scan = async () => {
+    if (!author) {
+      setError(
+        "Set your name in Reflections first so the assist knows which reflections to scan.",
+      );
+      return;
+    }
     setScanning(true);
     setError(null);
     try {
@@ -74,6 +84,7 @@ export function QipSuggestionsPanel({ author }: Props) {
   };
 
   const handleDismiss = async (s: QipSuggestion) => {
+    if (!author) return;
     // Optimistic: hide immediately, then write server-side so it stays dismissed
     setDismissedLocally((prev) => new Set(prev).add(s.fingerprint));
     try {
