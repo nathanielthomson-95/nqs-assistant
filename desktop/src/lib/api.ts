@@ -24,12 +24,15 @@ import type {
   ReflectionCreate,
   ReflectionKind,
   ReflectionUpdate,
+  QipDismissSuggestion,
   QipGoal,
   QipGoalCreate,
   QipGoalUpdate,
   QipKind,
   QipQualityArea,
   QipStatus,
+  QipSuggestRequest,
+  QipSuggestResponse,
 } from "./types";
 
 const DEFAULT_API_BASE = "https://nqs-api.fly.dev";
@@ -166,6 +169,17 @@ export const api = {
     }),
   deleteQipGoal: (id: number) =>
     request<void>(`/qip/goals/${id}`, { method: "DELETE" }),
+
+  suggestQipGoals: (payload: QipSuggestRequest) =>
+    request<QipSuggestResponse>("/qip/suggest", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  dismissQipSuggestion: (payload: QipDismissSuggestion) =>
+    request<void>("/qip/suggestions/dismiss", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 // --- Streaming ---

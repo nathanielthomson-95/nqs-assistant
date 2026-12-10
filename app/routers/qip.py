@@ -12,14 +12,18 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas import (
+    QipDismissSuggestion,
     QipGoalCreate,
     QipGoalRead,
     QipGoalUpdate,
     QipKind,
     QipQualityArea,
     QipStatus,
+    QipSuggestRequest,
+    QipSuggestResponse,
 )
 from app.services import qip as service
+from app.services import qip_suggest as suggest_service
 
 router = APIRouter(prefix="/qip", tags=["qip"])
 
@@ -87,3 +91,29 @@ def delete_goal(goal_id: int, db: Session = Depends(get_db)):
     if row is None:
         raise HTTPException(status_code=404, detail="QIP goal not found")
     service.delete(db, row)
+
+
+# --- Session 2a: pattern-surfacing assist ---
+
+@router.post("/suggest", response_model=QipSuggestResponse)
+def suggest_goals(payload: QipSuggestRequest, db: Session = Depends(get_db)):
+    """Surface candidate QIP goals from recent reflections.
+
+    Returns at most 5 suggestions, each citing at least 3 real reflection
+    IDs. Dismissed suggestions are suppressed per author. Also returns
+    coverage gaps as awareness, not as proposed goals.
+    """
+    return suggest_service.suggest(db, payload)
+
+
+@router.post(
+    "/suggestions/dismiss",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def dismiss_suggestion(
+    payload: QipDismissSuggestion,
+    db: Session = Depends(get_db),
+):
+    """Mark a suggestion as dismissed so it does not come back for this
+    author. Idempotent: a repeat dismiss of the same fingerprint is a no-op."""
+    suggest_service.dismiss(db, payload)

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, Save } from "lucide-react";
+import { useNavigate, Link, useLocation } from "react-router-dom";
+import { ArrowLeft, Save, Sparkles } from "lucide-react";
 
 import { api, ApiError } from "../lib/api";
 import { Button } from "../components/ui/button";
@@ -10,6 +10,23 @@ import {
   toCreatePayload,
   type QipFormValues,
 } from "../components/QipGoalForm";
+import type { QipKind, QipQualityArea } from "../lib/types";
+
+/** Shape passed via router state when the user clicks "Use as draft" on a
+ * suggestion. Only prefills the title, QA and kind. The body stays blank
+ * because the educator writes those parts, not the AI. */
+type PrefillState = {
+  prefill?: {
+    title: string;
+    quality_area: QipQualityArea;
+    kind: QipKind;
+  };
+  fromSuggestion?: {
+    fingerprint: string;
+    pattern_summary: string;
+    cited_reflection_ids: number[];
+  };
+};
 
 /**
  * Create a new QIP entry. We default author to "me" for now; once the
@@ -20,7 +37,21 @@ import {
  */
 export function QipNewPage() {
   const navigate = useNavigate();
-  const [values, setValues] = useState<QipFormValues>(emptyFormValues());
+  const location = useLocation();
+  const state = (location.state as PrefillState | null) ?? {};
+
+  const [values, setValues] = useState<QipFormValues>(() => {
+    const base = emptyFormValues();
+    if (state.prefill) {
+      return {
+        ...base,
+        title: state.prefill.title,
+        quality_area: state.prefill.quality_area,
+        kind: state.prefill.kind,
+      };
+    }
+    return base;
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +86,24 @@ export function QipNewPage() {
           later edits as your team talks it through.
         </p>
       </header>
+
+      {state.fromSuggestion && (
+        <div className="mb-5 rounded-md border border-accent/40 bg-accent/10 p-3">
+          <div className="flex items-start gap-2">
+            <Sparkles className="h-4 w-4 text-foreground mt-0.5 shrink-0" />
+            <div className="text-sm text-foreground">
+              <span className="font-medium">Starting from a suggestion.</span>
+              {" "}
+              {state.fromSuggestion.pattern_summary}
+              {" "}
+              <span className="text-xs text-muted-foreground">
+                (based on reflection{state.fromSuggestion.cited_reflection_ids.length === 1 ? "" : "s"}{" "}
+                {state.fromSuggestion.cited_reflection_ids.map((id) => `#${id}`).join(", ")})
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="p-3 mb-4 rounded-md border border-low/40 bg-low/10 text-sm text-low">

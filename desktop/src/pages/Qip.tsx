@@ -11,6 +11,7 @@ import {
 } from "../lib/types";
 import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
+import { QipSuggestionsPanel } from "../components/QipSuggestionsPanel";
 
 /**
  * QIP list. The headline is grouped by Quality Area because that's how
@@ -68,6 +69,8 @@ export function QipPage() {
           </Button>
         </Link>
       </header>
+
+      <QipSuggestionsPanel author="me" />
 
       <div className="flex flex-wrap items-center gap-2 mb-5">
         <div className="relative flex-1 min-w-48">

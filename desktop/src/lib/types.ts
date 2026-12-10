@@ -316,6 +316,54 @@ export interface QipGoalCreate {
 
 export type QipGoalUpdate = Partial<QipGoalCreate>;
 
+// --- QIP pattern-surfacing assist (Session 2a) ---
+
+export interface QipSuggestionReason {
+  reflection_id: number;
+  reflection_date: string; // ISO date
+  quote: string;
+}
+
+export interface QipSuggestion {
+  fingerprint: string;
+  title: string;
+  quality_area: QipQualityArea;
+  kind: QipKind;
+  pattern_summary: string;
+  reasons: QipSuggestionReason[];
+  cited_reflection_ids: number[];
+}
+
+export interface QipCoverageGap {
+  quality_area: QipQualityArea;
+  reflection_count: number;
+  note: string;
+}
+
+export interface QipSuggestRequest {
+  recency_days?: number;
+  author: string;
+  centre_id?: number | null;
+}
+
+export interface QipSuggestResponse {
+  suggestions: QipSuggestion[];
+  coverage_gaps: QipCoverageGap[];
+  reflections_analyzed: number;
+  window_start: string;
+  window_end: string;
+}
+
+export interface QipDismissSuggestion {
+  fingerprint: string;
+  author: string;
+  centre_id?: number | null;
+  suggestion_title: string;
+  suggestion_qa: QipQualityArea;
+  suggestion_kind: QipKind;
+  cited_reflection_ids: number[];
+}
+
 /** Human-readable labels and hints for the UI. The hint is the one-line
  * plain-language gist of what the QA is actually about, so the educator
  * doesn't have to remember the official wording. */

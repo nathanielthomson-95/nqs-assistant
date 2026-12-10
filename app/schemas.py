@@ -538,3 +538,94 @@ class QipGoalRead(QipGoalBase):
     id: int
     created_at: datetime
     updated_at: datetime
+
+
+# --- QIP suggest (Session 2a) ---
+
+class QipSuggestionReason(BaseModel):
+    """One piece of evidence backing a suggestion.
+
+    The whole point of this feature is that reasoning must be auditable:
+    a short quoted snippet from a specific reflection, with the reflection's
+    id and date so the educator can open the source to check. No AI prose
+    summaries - the quote is the reason.
+    """
+    reflection_id: int
+    reflection_date: date
+    quote: str = Field(min_length=1, max_length=500)
+
+
+class QipSuggestion(BaseModel):
+    """A candidate QIP goal surfaced from a pattern across reflections.
+
+    Never writes the goal itself. 'title' is a short label the educator
+    might rewrite entirely; 'pattern_summary' is one sentence stating the
+    pattern Gemini noticed, not a draft of the goal statement.
+    """
+    fingerprint: str = Field(min_length=16, max_length=64)
+    title: str = Field(min_length=1, max_length=200)
+    quality_area: QipQualityArea
+    kind: QipKind
+    pattern_summary: str = Field(min_length=1, max_length=400)
+    reasons: list[QipSuggestionReason] = Field(min_length=3)
+    cited_reflection_ids: list[int] = Field(min_length=3)
+
+
+class CoverageGap(BaseModel):
+    """A QA that is thinly or not at all reflected on in the window.
+
+    Surfaced as awareness, not as a proposed goal. Finger-wagging goal
+    proposals in underrepresented QAs read poorly; a gentle "thin
+    coverage: QA4, QA7" lets the educator decide what to do with it.
+    """
+    quality_area: QipQualityArea
+    reflection_count: int = Field(ge=0)
+    note: str = Field(min_length=1, max_length=200)
+
+
+class QipSuggestRequest(BaseModel):
+    """Trigger a scan over the author's reflections.
+
+    recency_days : how far back to look. 30-180 is the UI range; the
+                   service clamps outside that to avoid a scan either so
+                   narrow it's meaningless or so broad it drags in
+                   already-addressed material.
+    author       : scopes reflections and fingerprint dedupe per user.
+    centre_id    : optional; when set, scopes to that centre's
+                   reflections too.
+    """
+    recency_days: int = Field(default=60, ge=7, le=365)
+    author: str = Field(min_length=1, max_length=200)
+    centre_id: int | None = None
+
+
+class QipSuggestResponse(BaseModel):
+    """The scan result.
+
+    suggestions           : at most 5, each citing >= 3 reflections.
+    coverage_gaps         : QAs with thin coverage in the window.
+    reflections_analyzed  : how many reflections the scan looked at.
+    window_start / end    : the dates Gemini actually saw, so the UI
+                            can caption the scan honestly.
+    """
+    suggestions: list[QipSuggestion] = []
+    coverage_gaps: list[CoverageGap] = []
+    reflections_analyzed: int = Field(ge=0)
+    window_start: date
+    window_end: date
+
+
+class QipDismissSuggestion(BaseModel):
+    """Dismiss a specific suggestion so it doesn't come back.
+
+    Keyed by the fingerprint the server computed and returned on the
+    original scan. Metadata snapshot (title, QA, kind, cited ids) is
+    stored so we can learn later without re-deriving the suggestion.
+    """
+    fingerprint: str = Field(min_length=16, max_length=64)
+    author: str = Field(min_length=1, max_length=200)
+    centre_id: int | None = None
+    suggestion_title: str = Field(min_length=1, max_length=300)
+    suggestion_qa: QipQualityArea
+    suggestion_kind: QipKind
+    cited_reflection_ids: list[int] = []
