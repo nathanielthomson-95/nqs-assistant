@@ -1,6 +1,6 @@
 # Precedent roadmap
 
-Last updated: 2026-12-10 evening. v0.4.1 shipped. Full QIP module, pattern-surfacing assist, observations module, design pass (navy sidebar, page shell, empty state, icon vocabulary), draft persistence on new-entry forms, quick-date chips on observations. Strategic analysis of ECE educator day-to-day pain integrated into priorities below.
+Last updated: 2026-12-10 evening. v0.4.1 shipped. Full QIP module, pattern-surfacing assist, observations module, design pass (navy sidebar, page shell, empty state, icon vocabulary), draft persistence on new-entry forms, quick-date chips on observations. Strategic analysis of ECE educator day-to-day pain integrated into priorities below. AI scaffolding track added with ethical framework documented.
 
 ## How this document works
 
@@ -81,6 +81,69 @@ These are the features that educators and directors would recognise and value, b
 - Autosave on form inputs (expand the draft persistence pattern to edit flows too)
 - Recent children chip-selector on new observation / reflection form
 - Bulk "promote these N observations into a single reflection" action
+
+## AI scaffolding (cross-cuts; identified 2026-12-10 evening)
+
+Separate track because AI usage in Precedent is a load-bearing design decision, not a feature here or there. Every AI feature is weighed against the ethical framework below before it ships.
+
+### Ethical framework (applies to every AI feature in Precedent)
+
+AI in Precedent is **scaffolding, never substitution**. These rules apply without exception:
+
+- **AI suggests, educator decides.** Any AI output is draft, prompt or filter; the educator's confirmation or rewrite is what commits it
+- **AI never writes anything an assessor will judge as the educator's own practice.** That means no AI-generated reflections, goal statements, strategies, success measures, voice-of-family text, voice-of-child text, or exceeding-themes claims
+- **Reasoning is auditable.** When AI surfaces a pattern or suggestion, it cites specific evidence (quoted snippets, reflection IDs) so the educator and later an assessor can trace why
+- **No impersonation.** AI never drafts as if it's a family member, a child, or the service speaking officially
+- **Compliance claims stay with humans.** AI can summarise what records say but never claims the service "is Exceeding" or "complies with X"
+
+Any new AI feature proposal must be checked against these five. A proposal that fails any one of them does not ship, however useful it would be.
+
+### Already shipped
+
+- **Ask** — RAG over regulations + Gemini generation, with citations. Query-rewrite for terse questions. Streaming for progressive reveal
+- **Reflection link assist** — suggests NQS/EYLF/MTOP/VEYLDF tags with reasons the educator can accept or dismiss
+- **QIP pattern-surfacing assist** — reads reflections, surfaces candidate goals with cited quoted reasons, respects dismissal and overlap dedupe
+
+### AI Tier 1 — Safe wins to build next
+
+- **(A) Children extraction from observation body** — detects named children in free text and offers to add them to the structured children field. Confirm with one click. Removes typing-children-twice. Can use lightweight NER / regex for the common case with AI as fallback to save budget
+- **(B) Observation QA tag suggest** — mirrors existing reflection assist; low risk; feeds downstream pattern-surfacing. Observations currently carry no framework tags, adding them as suggestion-with-confirm opens up future signal
+- **(C) Reflection scaffolding prompts** — one or two short reflective prompts when opening a new reflection or promoting an observation. Scaffolds thinking; educator writes the reflection
+- **(D) Semantic search over educator's own notes** — embeddings over reflections and observations. "Show me everything I've written about outdoor risk-taking". Different surface from Ask (regs-only). Needs its own embedding pipeline
+- **(E) Pre-A&R self-check** — scans QIP, reflections, observations, policies; lists plausible assessor questions the records can't answer. The strategic differentiator; needs its own session
+
+### AI Tier 2 — Safe but more build
+
+- **(F) Weekly "your week" summary** — AI summarises one educator's week of reflections + observations: QAs touched, children featured, patterns showing up. Factual not judgmental. Private to the educator
+- **(G) Regulation-context chip on reflections** — small suggestion panel surfaces regulations touching the topic being reflected on; one click opens Ask for depth
+- **(H) Observation quality self-check** — soft prompts on save ("no children named — was it a group observation?", "adding a setting makes this findable later"). Non-blocking, not quality-gating
+- **(I) QIP goal refinement prompts** — questions, not writing ("is there a way this could be measured?", "who on the team is best placed to drive this?"). Educator does the writing
+
+### AI Tier 3 — Depends on other modules landing
+
+- **(J) Meeting notes → themes** — extracts candidate themes from meeting notes once Meetings module exists
+- **(K) Incident pattern surfacing** — flags recent incidents in same area / time-of-day / age-group once Incidents module exists
+- **(L) Policy change impact** — when a regulation updates via content sync, summarises which goals/policies/reflections it affects
+
+### Explicitly ruled out (would cross the ethical line)
+
+Not deferred; chosen not to build:
+
+- Writing reflections, goal statements, strategies, success measures, voice-of-family, voice-of-child content
+- "Polish my writing" / grammar-tightening on practice records — shifts the voice away from the educator and makes it harder for assessors to see genuine practice. If educators want proofreading they can use Word
+- Claiming compliance or Exceeding on behalf of the service
+- Drafting messages impersonating educators to families
+- Generating fabricated child quotes
+- Generating policies on behalf of the service (summarising a template to help the educator choose is fine; writing the policy is not)
+
+### Resource reality check
+
+Honest limits that shape sequencing:
+
+- **Gemini free tier daily quota.** Ask and the two existing assists already consume it. New AI features must be careful not to tip us over. Scanning-type features (self-check, weekly summary) should be explicit "Run now" actions, not firing on every page load
+- **Latency.** Features running in-form (on save) feel sluggish. Children extraction can use regex/NER locally with AI as fallback for ambiguous cases, keeping it instant most of the time
+- **Cost ceiling at scale.** Multiple services on free tier breaks; a paid-tier switch is a monetisation decision not an engineering one
+- **Prompt budget.** Every new assist adds another prompt we maintain; drift between prompts is a real risk. Centralise prompt text in a prompts/ module so they can be reviewed as one
 
 ## Soon (next few weeks)
 
